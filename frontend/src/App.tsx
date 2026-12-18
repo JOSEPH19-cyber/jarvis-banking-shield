@@ -3,6 +3,7 @@ import { RouterProvider } from 'react-router-dom';
 import { router } from '@/routes';
 import { SimulationProvider } from '@/features/simulation/SimulationProvider';
 import { RoleProvider } from '@/features/simulation/roles';
+import { ThemeProvider } from '@/features/theme/ThemeProvider';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -13,12 +14,14 @@ const queryClient = new QueryClient({
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <RoleProvider>
-        <SimulationProvider>
-          <RouterProvider router={router} />
-        </SimulationProvider>
-      </RoleProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RoleProvider>
+          <SimulationProvider>
+            <RouterProvider router={router} />
+          </SimulationProvider>
+        </RoleProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

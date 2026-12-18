@@ -3,7 +3,7 @@ import { FlaskConical } from 'lucide-react';
 import { DATA_MODE } from '@/api';
 import { cx } from '@/utils/format';
 import type { ConnectionState } from '@/types';
-import { connectionLabel } from '@/utils/labels';
+import { connectionLabel, riskColor } from '@/utils/labels';
 
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cx('font-mono text-[0.92em] text-ink', className)}>{children}</span>;
@@ -50,7 +50,7 @@ export function ConnectionDot({ state, withLabel = true }: { state: ConnectionSt
 
 export function ScoreBar({ value, max = 1, tone, label }: { value: number; max?: number; tone?: string; label?: string }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
-  const color = tone ?? (pct >= 85 ? '#EF4444' : pct >= 65 ? '#F97316' : pct >= 40 ? '#EAB308' : '#22C55E');
+  const color = tone ?? (pct >= 85 ? riskColor.critical : pct >= 65 ? riskColor.high : pct >= 40 ? riskColor.moderate : riskColor.low);
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-panel-line" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label ?? 'Score'}>

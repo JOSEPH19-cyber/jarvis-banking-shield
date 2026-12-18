@@ -9,7 +9,7 @@ const accent: Record<Tone, string> = {
   high: 'text-high bg-high-soft',
   critical: 'text-critical bg-critical-soft',
   jarvis: 'text-jarvis bg-jarvis-soft',
-  primary: 'text-[#93B4FF] bg-primary-soft',
+  primary: 'text-primary-ink bg-primary-soft',
 };
 
 interface StatCardProps {

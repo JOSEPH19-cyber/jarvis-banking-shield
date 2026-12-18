@@ -10,6 +10,7 @@ import { ProtectionBadge, RiskBadge, SeverityBadge, TxStatusBadge } from '@/comp
 import { DecisionCard } from '@/features/agent/DecisionCard';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import { channelLabel, evidenceKindLabel } from '@/utils/labels';
+import { chartColors } from '@/components/charts/theme';
 
 export function TransactionDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useScenarioQuery((s) => qk.transaction(s, id ?? ''), (s) => api.getTransaction(s, id!), { enabled: !!id, keepPrevious: false });
@@ -18,7 +19,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
       <QueryView query={q}>
         {(t) => (
           <div>
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-primary/30 bg-primary-soft px-3 py-2 text-xs text-[#BFD3FF]" role="note">
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-primary/30 bg-primary-soft px-3 py-2 text-xs text-primary-ink" role="note">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               Une transaction inhabituelle n'est pas une fraude confirmée : le score mesure un écart au comportement de référence.
             </div>
@@ -88,7 +89,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
               {t.factors.map((f) => (
                 <li key={f.label} className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-ink">{f.label}</span>
-                  <ScoreBar value={f.weight} label={f.label} tone="#22D3EE" />
+                  <ScoreBar value={f.weight} label={f.label} tone={chartColors.jarvis} />
                 </li>
               ))}
             </ul>

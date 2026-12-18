@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import cytoscape, { type Core, type ElementDefinition, type StylesheetStyle } from 'cytoscape';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { GraphData, GraphNode, RelationKind } from '@/types';
-import { riskColor } from '@/utils/labels';
+import { readColor, useTheme } from '@/features/theme/ThemeProvider';
 import { computePositions } from './layout';
 
 export interface ThreatGraphProps {
@@ -16,60 +16,89 @@ export interface ThreatGraphProps {
   interactive?: boolean;
 }
 
-const relationColor: Record<RelationKind, string> = {
-  initiated: '#475569',
-  paid_to: '#EF4444',
-  shares_signal: '#22D3EE',
-  part_of: '#334155',
-  exposed_via: '#F97316',
-};
+interface GraphPalette {
+  relation: Record<RelationKind, string>;
+  risk: Record<string, string>;
+  label: string;
+  strong: string;
+  signal: string;
+  signalBorder: string;
+  beneficiary: string;
+  critical: string;
+  jarvis: string;
+  neutral: string;
+}
 
-const style: StylesheetStyle[] = [
-  {
-    selector: 'node',
-    style: {
-      'background-color': 'data(color)',
-      label: 'data(label)',
-      color: '#94A3B8',
-      'font-family': 'JetBrains Mono Variable, monospace',
-      'font-size': 9,
-      'text-valign': 'bottom',
-      'text-margin-y': 4,
-      width: 24,
-      height: 24,
-      'border-width': 0,
-      'transition-property': 'background-color, border-width, border-color, width, height, opacity',
-      'transition-duration': 400,
+/** Couleurs résolues depuis les variables CSS du thème courant (Cytoscape dessine sur un canvas). */
+function readPalette(): GraphPalette {
+  return {
+    relation: {
+      initiated: readColor('graph-edge'),
+      paid_to: readColor('critical'),
+      shares_signal: readColor('jarvis'),
+      part_of: readColor('graph-edge-soft'),
+      exposed_via: readColor('high'),
     },
-  },
-  { selector: 'node[kind = "campaign"]', style: { shape: 'round-octagon', width: 48, height: 48, 'font-size': 11, color: '#F8FAFC', 'font-weight': 600 } },
-  { selector: 'node[kind = "signal"]', style: { shape: 'diamond', width: 22, height: 22, 'background-color': '#1E3350', 'border-width': 2, 'border-color': '#64748B', color: '#CBD5E1' } },
-  { selector: 'node[kind = "beneficiary"]', style: { shape: 'round-rectangle', width: 28, height: 18, 'background-color': '#334155', 'border-width': 1.5, 'border-color': '#EF4444' } },
-  { selector: 'node[kind = "transaction"]', style: { width: 10, height: 10, 'font-size': 7, label: '' } },
-  { selector: 'node.protected', style: { 'border-width': 4, 'border-color': '#22D3EE', 'border-opacity': 1 } },
-  { selector: 'node:selected, node.selected', style: { 'overlay-color': '#F8FAFC', 'overlay-opacity': 0.12, 'overlay-padding': 8, color: '#F8FAFC' } },
-  { selector: 'node.fresh', style: { 'overlay-color': '#22D3EE', 'overlay-opacity': 0.25, 'overlay-padding': 10 } },
-  {
-    selector: 'edge',
-    style: {
-      width: 1.4,
-      'line-color': 'data(color)',
-      'curve-style': 'straight',
-      opacity: 0.75,
-      'target-arrow-shape': 'none',
-    },
-  },
-  { selector: 'edge[kind = "exposed_via"]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4], width: 1.6 } },
-  { selector: 'edge[kind = "paid_to"]', style: { 'target-arrow-shape': 'triangle', 'target-arrow-color': '#EF4444', 'arrow-scale': 0.7 } },
-  { selector: 'edge[kind = "shares_signal"]', style: { width: 1.8 } },
-  { selector: '.hidden', style: { display: 'none' } },
-];
+    risk: { low: readColor('ok'), moderate: readColor('watch'), high: readColor('high'), critical: readColor('critical') },
+    label: readColor('ink-muted'),
+    strong: readColor('ink'),
+    signal: readColor('graph-signal'),
+    signalBorder: readColor('ink-faint'),
+    beneficiary: readColor('graph-edge-soft'),
+    critical: readColor('critical'),
+    jarvis: readColor('jarvis'),
+    neutral: readColor('ink-faint'),
+  };
+}
 
-function nodeColor(n: GraphNode): string {
-  if (n.kind === 'campaign') return '#EF4444';
-  if (n.kind === 'signal') return '#1E3350';
-  if (n.kind === 'beneficiary') return '#334155';
-  return n.riskLevel ? riskColor[n.riskLevel] : '#64748B';
+function buildStyle(p: GraphPalette): StylesheetStyle[] {
+  return [
+    {
+      selector: 'node',
+      style: {
+        'background-color': 'data(color)',
+        label: 'data(label)',
+        color: p.label,
+        'font-family': 'JetBrains Mono Variable, monospace',
+        'font-size': 9,
+        'text-valign': 'bottom',
+        'text-margin-y': 4,
+        width: 24,
+        height: 24,
+        'border-width': 0,
+        'transition-property': 'background-color, border-width, border-color, width, height, opacity',
+        'transition-duration': 400,
+      },
+    },
+    { selector: 'node[kind = "campaign"]', style: { shape: 'round-octagon', width: 48, height: 48, 'font-size': 11, color: p.strong, 'font-weight': 600 } },
+    { selector: 'node[kind = "signal"]', style: { shape: 'diamond', width: 22, height: 22, 'background-color': p.signal, 'border-width': 2, 'border-color': p.signalBorder, color: p.label } },
+    { selector: 'node[kind = "beneficiary"]', style: { shape: 'round-rectangle', width: 28, height: 18, 'background-color': p.beneficiary, 'border-width': 1.5, 'border-color': p.critical } },
+    { selector: 'node[kind = "transaction"]', style: { width: 10, height: 10, 'font-size': 7, label: '' } },
+    { selector: 'node.protected', style: { 'border-width': 4, 'border-color': p.jarvis, 'border-opacity': 1 } },
+    { selector: 'node:selected, node.selected', style: { 'overlay-color': p.strong, 'overlay-opacity': 0.12, 'overlay-padding': 8, color: p.strong } },
+    { selector: 'node.fresh', style: { 'overlay-color': p.jarvis, 'overlay-opacity': 0.25, 'overlay-padding': 10 } },
+    {
+      selector: 'edge',
+      style: {
+        width: 1.4,
+        'line-color': 'data(color)',
+        'curve-style': 'straight',
+        opacity: 0.75,
+        'target-arrow-shape': 'none',
+      },
+    },
+    { selector: 'edge[kind = "exposed_via"]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4], width: 1.6 } },
+    { selector: 'edge[kind = "paid_to"]', style: { 'target-arrow-shape': 'triangle', 'target-arrow-color': p.critical, 'arrow-scale': 0.7 } },
+    { selector: 'edge[kind = "shares_signal"]', style: { width: 1.8 } },
+    { selector: '.hidden', style: { display: 'none' } },
+  ];
+}
+
+function nodeColor(n: GraphNode, p: GraphPalette): string {
+  if (n.kind === 'campaign') return p.critical;
+  if (n.kind === 'signal') return p.signal;
+  if (n.kind === 'beneficiary') return p.beneficiary;
+  return n.riskLevel ? p.risk[n.riskLevel] : p.neutral;
 }
 
 /** Graphe interactif des menaces. Les éléments sont ajoutés de façon incrémentale et animée à chaque mise à jour. */
@@ -82,6 +111,9 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
   nodesRef.current = data.nodes;
   const campaignRef = useRef<string | null>(null);
   const fitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { theme } = useTheme();
+  const paletteRef = useRef<GraphPalette | null>(null);
+  if (!paletteRef.current) paletteRef.current = readPalette();
   useEffect(() => () => {
     if (fitTimer.current) clearTimeout(fitTimer.current);
   }, []);
@@ -90,7 +122,7 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
     if (!containerRef.current) return;
     const cy = cytoscape({
       container: containerRef.current,
-      style,
+      style: buildStyle(paletteRef.current ?? readPalette()),
       minZoom: 0.25,
       maxZoom: 3,
       wheelSensitivity: 0.25,
@@ -129,7 +161,7 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
 
     data.nodes.forEach((n) => {
       wanted.add(n.id);
-      const d = { id: n.id, label: n.label, kind: n.kind, color: nodeColor(n) };
+      const d = { id: n.id, label: n.label, kind: n.kind, color: nodeColor(n, paletteRef.current ?? readPalette()) };
       const existing = cy.getElementById(n.id);
       if (existing.nonempty()) {
         existing.data(d);
@@ -141,7 +173,7 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
     data.relations.forEach((r) => {
       wanted.add(r.id);
       if (cy.getElementById(r.id).empty()) {
-        added.push({ group: 'edges', data: { id: r.id, source: r.source, target: r.target, kind: r.kind, color: relationColor[r.kind] } });
+        added.push({ group: 'edges', data: { id: r.id, source: r.source, target: r.target, kind: r.kind, color: (paletteRef.current ?? readPalette()).relation[r.kind] } });
       }
     });
     cy.elements().forEach((el) => {
@@ -181,6 +213,25 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
     }
   }, [data, showProtections]);
 
+  // Changement de thème : recalcule les couleurs du canvas
+  useEffect(() => {
+    const p = readPalette();
+    const changed = paletteRef.current && JSON.stringify(paletteRef.current) !== JSON.stringify(p);
+    paletteRef.current = p;
+    const cy = cyRef.current;
+    if (!cy || !changed) return;
+    cy.batch(() => {
+      cy.style(buildStyle(p));
+      cy.nodes().forEach((el) => {
+        const n = nodesRef.current.find((x) => x.id === el.id());
+        if (n) el.data('color', nodeColor(n, p));
+      });
+      cy.edges().forEach((el) => {
+        el.data('color', p.relation[el.data('kind') as RelationKind]);
+      });
+    });
+  }, [theme]);
+
   // Filtres d'affichage
   useEffect(() => {
     const cy = cyRef.current;
@@ -210,7 +261,7 @@ export function ThreatGraph({ data, visibleRelations, showTransactions, showProt
   };
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-panel-line bg-[radial-gradient(ellipse_at_center,#0E1C30_0%,#07111F_70%)]" style={{ height }}>
+    <div className="relative overflow-hidden rounded-lg border border-panel-line bg-[radial-gradient(ellipse_at_center,rgb(var(--c-graph-glow))_0%,rgb(var(--c-night))_70%)]" style={{ height }}>
       <div ref={containerRef} className="absolute inset-0" aria-hidden="true" />
       {interactive && (
         <div className="absolute right-2 top-2 flex flex-col gap-1">

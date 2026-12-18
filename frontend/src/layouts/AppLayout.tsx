@@ -16,7 +16,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen">
-      <a href="#main" className="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-sm text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
+      <a href="#main" className="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-sm text-on-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Aller au contenu principal
       </a>
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />

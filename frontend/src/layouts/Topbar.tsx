@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Bell, Menu, UserCircle2 } from 'lucide-react';
+import { Bell, Menu, Moon, Sun, UserCircle2 } from 'lucide-react';
 import { api } from '@/api';
 import { qk } from '@/api/queryKeys';
 import { useScenarioQuery } from '@/hooks/useScenarioQuery';
@@ -10,10 +10,12 @@ import { SimulationControls } from '@/components/jarvis/SimulationControls';
 import { ConnectionDot, MockNotice } from '@/components/common/Misc';
 import { simulationStatusLabel } from '@/utils/labels';
 import { STAGES } from '@/mocks/stages';
+import { useTheme } from '@/features/theme/ThemeProvider';
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { connection, sim } = useSimulation();
   const { role, setRole } = useRole();
+  const { theme, toggleTheme } = useTheme();
   const alerts = useScenarioQuery(qk.alerts, (s) => api.listAlerts(s));
   const unread = alerts.data?.filter((a) => !a.acknowledged).length ?? 0;
 
@@ -37,6 +39,15 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <div className="hidden sm:block">
             <SimulationControls />
           </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-md p-2 text-ink-muted hover:bg-panel hover:text-ink"
+            aria-label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+            title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+          >
+            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
           <Link to="/alerts" className="relative rounded-md p-2 text-ink-muted hover:bg-panel hover:text-ink" aria-label={`Alertes SOC : ${unread} non traitée${unread > 1 ? 's' : ''}`}>
             <Bell className="h-5 w-5" />
             {unread > 0 && (

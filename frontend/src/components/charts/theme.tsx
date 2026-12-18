@@ -1,15 +1,16 @@
 import type { TooltipProps } from 'recharts';
 
 export const chartColors = {
-  grid: '#1E3350',
-  axis: '#64748B',
-  primary: '#2563EB',
-  jarvis: '#22D3EE',
-  ok: '#22C55E',
-  watch: '#EAB308',
-  high: '#F97316',
-  critical: '#EF4444',
-  muted: '#94A3B8',
+  // Variables CSS : les graphiques suivent automatiquement le mode clair / sombre
+  grid: 'rgb(var(--c-panel-line))',
+  axis: 'rgb(var(--c-ink-faint))',
+  primary: 'rgb(var(--c-brand-grey))',
+  jarvis: 'rgb(var(--c-jarvis))',
+  ok: 'rgb(var(--c-ok))',
+  watch: 'rgb(var(--c-watch))',
+  high: 'rgb(var(--c-high))',
+  critical: 'rgb(var(--c-critical))',
+  muted: 'rgb(var(--c-ink-muted))',
 };
 
 export const axisProps = {

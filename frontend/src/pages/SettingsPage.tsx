@@ -110,7 +110,7 @@ export default function SettingsPage() {
                     disabled={!isAdmin || !scenarioId || setMode.isPending}
                     onChange={(v) => setMode.mutate(v)}
                   />
-                  {setMode.isError && <p role="alert" className="mt-2 text-xs text-[#FCA5A5]">Modification refusée ou indisponible côté backend.</p>}
+                  {setMode.isError && <p role="alert" className="mt-2 text-xs text-critical-ink">Modification refusée ou indisponible côté backend.</p>}
                 </div>
               </>
             )}

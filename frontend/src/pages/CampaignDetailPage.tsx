@@ -38,7 +38,7 @@ export default function CampaignDetailPage() {
                   <>
                     <MockNotice compact />
                     <CampaignStatusBadge status={c.status} />
-                    <Link to={`/shield?campaign=${c.id}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium text-white hover:bg-primary-hover">
+                    <Link to={`/shield?campaign=${c.id}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
                       <ShieldCheck className="h-4 w-4" aria-hidden /> Voir la cartographie
                     </Link>
                     {c.reportId && (
@@ -91,7 +91,7 @@ export default function CampaignDetailPage() {
                   <ul className="flex flex-wrap gap-1.5">
                     {c.accountIds.map((a) => (
                       <li key={a}>
-                        <Link to={`/accounts?account=${a}`} className="inline-block rounded-md bg-critical-soft px-2 py-1 font-mono text-xs text-[#FCA5A5] ring-1 ring-inset ring-critical/30 hover:ring-critical">
+                        <Link to={`/accounts?account=${a}`} className="inline-block rounded-md bg-critical-soft px-2 py-1 font-mono text-xs text-critical-ink ring-1 ring-inset ring-critical/30 hover:ring-critical">
                           {a}
                         </Link>
                       </li>
