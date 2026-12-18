@@ -127,7 +127,7 @@ export default function CommandCenterPage() {
               />
             }
           >
-            {resolveError && <p role="alert" className="mb-3 rounded-md bg-critical-soft px-3 py-2 text-xs text-[#FCA5A5]">{resolveError}</p>}
+            {resolveError && <p role="alert" className="mb-3 rounded-md bg-critical-soft px-3 py-2 text-xs text-critical-ink">{resolveError}</p>}
             <QueryView query={agent}>
               {() =>
                 groups[tab].length === 0 ? (

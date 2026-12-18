@@ -62,7 +62,7 @@ export default function DemoCenterPage() {
         </p>
       )}
       {error && (
-        <p role="alert" className="mb-4 rounded-lg border border-critical/40 bg-critical-soft px-3 py-2 text-sm text-[#FCA5A5]">
+        <p role="alert" className="mb-4 rounded-lg border border-critical/40 bg-critical-soft px-3 py-2 text-sm text-critical-ink">
           {error}
         </p>
       )}
@@ -80,7 +80,7 @@ export default function DemoCenterPage() {
                     type === s ? 'border-jarvis/60 bg-jarvis-soft' : 'border-panel-line hover:border-ink-faint',
                   )}
                 >
-                  <input type="radio" name="scenario" value={s} checked={type === s} onChange={() => setType(s)} className="mt-1 accent-[#22D3EE]" />
+                  <input type="radio" name="scenario" value={s} checked={type === s} onChange={() => setType(s)} className="mt-1 accent-jarvis" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-ink">
                       {i + 1}. {scenarioLabel[s]}
@@ -161,7 +161,7 @@ export default function DemoCenterPage() {
                   aria-checked={sim?.speed === s}
                   disabled={!allowed || noScenario}
                   onClick={() => run(() => control({ action: 'speed', speed: s }))}
-                  className={cx('rounded-md py-1.5 font-mono text-sm transition-colors disabled:opacity-50', sim?.speed === s ? 'bg-primary text-white' : 'text-ink-muted hover:text-ink')}
+                  className={cx('rounded-md py-1.5 font-mono text-sm transition-colors disabled:opacity-50', sim?.speed === s ? 'bg-primary text-on-primary' : 'text-ink-muted hover:text-ink')}
                 >
                   ×{String(s).replace('.', ',')}
                 </button>

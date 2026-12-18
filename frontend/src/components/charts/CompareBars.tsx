@@ -9,7 +9,7 @@ export function CompareBars({ data, height = 240, formatter, ariaLabel }: { data
           <CartesianGrid stroke={chartColors.grid} strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="name" {...axisProps} interval={0} />
           <YAxis {...axisProps} tickFormatter={formatter} width={52} />
-          <Tooltip content={<ChartTooltip formatter={formatter} />} cursor={{ fill: '#ffffff08' }} />
+          <Tooltip content={<ChartTooltip formatter={formatter} />} cursor={{ fill: 'rgb(var(--c-ink) / 0.05)' }} />
           <Legend wrapperStyle={{ fontSize: 12, color: chartColors.muted }} iconType="circle" iconSize={8} />
           <Bar dataKey="reactive" name="A · Défense réactive" fill={chartColors.muted} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           <Bar dataKey="proactive" name="B · JARVIS proactif" fill={chartColors.jarvis} radius={[4, 4, 0, 0]} isAnimationActive={false} />

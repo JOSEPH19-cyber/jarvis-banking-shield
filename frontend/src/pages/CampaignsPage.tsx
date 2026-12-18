@@ -12,6 +12,7 @@ import { DataTable, type Column } from '@/components/tables/DataTable';
 import type { Campaign } from '@/types';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import { campaignStatusLabel } from '@/utils/labels';
+import { chartColors } from '@/components/charts/theme';
 
 const columns: Column<Campaign>[] = [
   {
@@ -26,7 +27,7 @@ const columns: Column<Campaign>[] = [
   },
   { key: 'date', header: 'Détection', render: (c) => <span className="text-ink-muted">{formatDateTime(c.detectedAt)}</span>, hideBelow: 'lg' },
   { key: 'status', header: 'Statut', render: (c) => <CampaignStatusBadge status={c.status} /> },
-  { key: 'conf', header: 'Confiance', render: (c) => <ScoreBar value={c.confidence * 100} max={100} tone="#22D3EE" label="Confiance opérationnelle" />, hideBelow: 'sm' },
+  { key: 'conf', header: 'Confiance', render: (c) => <ScoreBar value={c.confidence * 100} max={100} tone={chartColors.jarvis} label="Confiance opérationnelle" />, hideBelow: 'sm' },
   { key: 'acc', header: 'Comptes', render: (c) => <Mono>{c.accountIds.length}</Mono>, className: 'text-right' },
   { key: 'tx', header: 'Transactions', render: (c) => <Mono>{c.transactionIds.length}</Mono>, className: 'text-right', hideBelow: 'md' },
   { key: 'amount', header: 'Montant', render: (c) => <Mono>{formatMoney(c.amount)}</Mono>, className: 'text-right', hideBelow: 'md' },

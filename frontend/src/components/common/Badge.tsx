@@ -17,9 +17,9 @@ const tones: Record<Tone, string> = {
   ok: 'bg-ok-soft text-ok ring-ok/30',
   watch: 'bg-watch-soft text-watch ring-watch/30',
   high: 'bg-high-soft text-high ring-high/30',
-  critical: 'bg-critical-soft text-[#FCA5A5] ring-critical/40',
+  critical: 'bg-critical-soft text-critical-ink ring-critical/40',
   jarvis: 'bg-jarvis-soft text-jarvis ring-jarvis/30',
-  primary: 'bg-primary-soft text-[#93B4FF] ring-primary/40',
+  primary: 'bg-primary-soft text-primary-ink ring-primary/40',
 };
 
 export function Badge({ tone = 'neutral', children, dot, className }: { tone?: Tone; children: ReactNode; dot?: boolean; className?: string }) {

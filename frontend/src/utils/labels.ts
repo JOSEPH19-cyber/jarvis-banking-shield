@@ -25,10 +25,10 @@ export const riskLabel: Record<RiskLevel, string> = {
 export const riskOrder: RiskLevel[] = ['low', 'moderate', 'high', 'critical'];
 
 export const riskColor: Record<RiskLevel, string> = {
-  low: '#22C55E',
-  moderate: '#EAB308',
-  high: '#F97316',
-  critical: '#EF4444',
+  low: 'rgb(var(--c-ok))',
+  moderate: 'rgb(var(--c-watch))',
+  high: 'rgb(var(--c-high))',
+  critical: 'rgb(var(--c-critical))',
 };
 
 export const protectionLabel: Record<ProtectionKind, string> = {

@@ -2,15 +2,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { AgentActivity, AgentActivityKind } from '@/types';
 import { formatTime, cx } from '@/utils/format';
 import { phaseLabel } from '@/utils/labels';
+import { readColor, useTheme } from '@/features/theme/ThemeProvider';
 
 const kindStyle: Record<AgentActivityKind, string> = {
   detection: 'text-high',
   tool: 'text-ink-muted',
   correlation: 'text-watch',
-  decision: 'text-[#93B4FF]',
-  policy: 'text-[#93B4FF]',
+  decision: 'text-primary-ink',
+  policy: 'text-primary-ink',
   action: 'text-jarvis',
-  alert: 'text-[#FCA5A5]',
+  alert: 'text-critical-ink',
   verification: 'text-ok',
   system: 'text-ink-muted',
 };
@@ -29,6 +30,9 @@ export const activityKindLabel: Record<AgentActivityKind, string> = {
 
 /** Journal d'activité de l'agent — justifications opérationnelles horodatées. */
 export function ActivityLog({ items, maxHeight = 420, compact }: { items: AgentActivity[]; maxHeight?: number; compact?: boolean }) {
+  useTheme(); // re-rendu au changement de thème
+  const flash = readColor('jarvis', 0.12);
+  const flashEnd = readColor('jarvis', 0);
   return (
     <ol className="overflow-y-auto pr-1 font-mono text-xs" style={{ maxHeight }} aria-live="polite" aria-relevant="additions" aria-label="Journal d'activité de JARVIS">
       <AnimatePresence initial={false}>
@@ -36,8 +40,8 @@ export function ActivityLog({ items, maxHeight = 420, compact }: { items: AgentA
           <motion.li
             key={a.id}
             layout="position"
-            initial={{ opacity: 0, y: -6, backgroundColor: 'rgba(34,211,238,0.10)' }}
-            animate={{ opacity: 1, y: 0, backgroundColor: 'rgba(34,211,238,0)' }}
+            initial={{ opacity: 0, y: -6, backgroundColor: flash }}
+            animate={{ opacity: 1, y: 0, backgroundColor: flashEnd }}
             transition={{ duration: 0.6 }}
             className="flex gap-3 border-b border-panel-line/40 px-1 py-1.5 last:border-0"
           >

@@ -26,7 +26,7 @@ export function GraphLegend() {
         Signal commun
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-4 rounded-sm border border-critical bg-[#334155]" aria-hidden />
+        <span className="h-2.5 w-4 rounded-sm border border-critical bg-graph-edge-soft" aria-hidden />
         Bénéficiaire
       </span>
       <span className="flex items-center gap-1.5">

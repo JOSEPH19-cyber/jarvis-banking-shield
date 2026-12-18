@@ -5,7 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/shield.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="JARVIS Banking Shield — console SOC de protection proactive des systèmes transactionnels (prototype)." />
-    <meta name="theme-color" content="#07111F" />
+    <meta name="theme-color" content="#0A0A0A" />
+    <script>
+      // Applique le thème enregistré avant le premier rendu (évite un flash de couleur)
+      try {
+        if ((localStorage.getItem('jbs-theme') || 'dark') === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
+    </script>
     <title>JARVIS Banking Shield</title>
   </head>
   <body>

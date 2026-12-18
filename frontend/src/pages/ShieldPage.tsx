@@ -20,7 +20,7 @@ import { NodeDetailPanel } from '@/features/shield/NodeDetailPanel';
 import { ALL_RELATIONS, useGraphFilters } from '@/features/shield/useGraphFilters';
 import type { GraphNode } from '@/types';
 import { cx, formatPercent } from '@/utils/format';
-import { relationLabel } from '@/utils/labels';
+import { relationLabel, riskColor } from '@/utils/labels';
 
 export default function ShieldPage() {
   const { sim } = useSimulation();
@@ -122,17 +122,17 @@ export default function ShieldPage() {
               <legend className="sr-only">Filtrer les relations du graphe</legend>
               {ALL_RELATIONS.map((k) => (
                 <label key={k} className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
-                  <input type="checkbox" className="accent-[#22D3EE]" checked={filters.relations.has(k)} onChange={() => filters.toggleRelation(k)} />
+                  <input type="checkbox" className="accent-jarvis" checked={filters.relations.has(k)} onChange={() => filters.toggleRelation(k)} />
                   {relationLabel[k]}
                 </label>
               ))}
               <span className="hidden h-4 w-px bg-panel-line sm:block" aria-hidden />
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
-                <input type="checkbox" className="accent-[#22D3EE]" checked={filters.showTransactions} onChange={(e) => filters.setShowTransactions(e.target.checked)} />
+                <input type="checkbox" className="accent-jarvis" checked={filters.showTransactions} onChange={(e) => filters.setShowTransactions(e.target.checked)} />
                 Transactions
               </label>
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
-                <input type="checkbox" className="accent-[#22D3EE]" checked={filters.showProtections} onChange={(e) => filters.setShowProtections(e.target.checked)} />
+                <input type="checkbox" className="accent-jarvis" checked={filters.showProtections} onChange={(e) => filters.setShowProtections(e.target.checked)} />
                 Afficher les protections
               </label>
             </fieldset>
@@ -178,8 +178,8 @@ export default function ShieldPage() {
                               selected?.id === n.id && 'bg-panel-raised ring-1 ring-inset ring-panel-line',
                             )}
                           >
-                            <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', n.protected ? 'ring-2 ring-jarvis ring-offset-1 ring-offset-panel' : '')} style={{ background: n.riskLevel ? undefined : '#64748B' }} aria-hidden>
-                              <span className="block h-full w-full rounded-full" style={{ background: { low: '#22C55E', moderate: '#EAB308', high: '#F97316', critical: '#EF4444' }[n.riskLevel ?? 'low'] }} />
+                            <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', n.protected ? 'ring-2 ring-jarvis ring-offset-1 ring-offset-panel' : '')} style={{ background: n.riskLevel ? undefined : 'rgb(var(--c-ink-faint))' }} aria-hidden>
+                              <span className="block h-full w-full rounded-full" style={{ background: riskColor[n.riskLevel ?? 'low'] }} />
                             </span>
                             <span className="font-mono text-sm text-ink">{n.label}</span>
                             <span className="ml-auto flex items-center gap-1.5">
