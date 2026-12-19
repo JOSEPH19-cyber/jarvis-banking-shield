@@ -412,6 +412,8 @@ export interface DashboardSummary {
   campaignsSuspected: number;
   exposedAccounts: number;
   activeProtections: number;
+  /** Mode API : protections appliquées depuis le début du rejeu (actives, expirées ou levées). */
+  appliedProtections?: number;
   heldTransactions: number;
   prevented: Money;
   legitSuccessRate: number | null;

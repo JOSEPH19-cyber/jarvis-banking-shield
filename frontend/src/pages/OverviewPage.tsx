@@ -104,7 +104,14 @@ export default function OverviewPage() {
           <StatCard loading={loading} label="Anomalies détectées" value={formatNumber(d?.anomaliesDetected)} icon={<Activity className="h-4 w-4" />} tone="watch" />
           <StatCard loading={loading} label="Campagnes suspectées" value={formatNumber(d?.campaignsSuspected)} icon={<Network className="h-4 w-4" />} tone="high" />
           <StatCard loading={loading} label="Comptes exposés" value={formatNumber(d?.exposedAccounts)} icon={<AlertOctagon className="h-4 w-4" />} tone="high" hint="Exposition ≠ compromission" />
-          <StatCard loading={loading} label="Protections actives" value={formatNumber(d?.activeProtections)} icon={<ShieldCheck className="h-4 w-4" />} tone="jarvis" />
+          <StatCard
+            loading={loading}
+            label="Protections actives"
+            value={formatNumber(d?.activeProtections)}
+            icon={<ShieldCheck className="h-4 w-4" />}
+            tone="jarvis"
+            hint={d?.appliedProtections != null && sim?.status !== 'idle' ? `${formatNumber(d.appliedProtections)} appliquée${d.appliedProtections > 1 ? 's' : ''} pendant le rejeu` : undefined}
+          />
           <StatCard loading={loading} label="Transactions suspendues" value={formatNumber(d?.heldTransactions)} icon={<Ban className="h-4 w-4" />} tone="jarvis" hint="Suspendues ou bloquées par auth." />
           <StatCard loading={loading} label="Montant frauduleux évité" value={formatMoney(d?.prevented, { compact: true })} icon={<CircleDollarSign className="h-4 w-4" />} tone="ok" hint="Montant simulé" />
           {/* Le backend ne fournit pas ce taux (étiquettes réservées à son évaluateur) : carte masquée en mode API. */}

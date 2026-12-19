@@ -80,7 +80,13 @@ export default function ShieldPage() {
       <div className={`mb-5 grid grid-cols-2 gap-3 ${api.origin === 'api' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
         <StatCard label="Comptes avec incident" value={stats?.incidents.length ?? '—'} tone="critical" />
         <StatCard label="Comptes exposés" value={(api.origin === 'api' ? campaign?.exposedAccountIds.length : undefined) ?? stats?.exposed.length ?? '—'} tone="high" hint="Exposition préventive ≠ compromission" />
-        <StatCard label="Protections actives (graphe)" value={stats?.protectedCount ?? '—'} tone="jarvis" icon={<ShieldCheck className="h-4 w-4" />} />
+        <StatCard
+          label="Protections actives (graphe)"
+          value={stats?.protectedCount ?? '—'}
+          tone="jarvis"
+          icon={<ShieldCheck className="h-4 w-4" />}
+          hint={api.origin === 'api' && campaign ? `${campaign.protectionIds.length} appliquée${campaign.protectionIds.length > 1 ? 's' : ''} pendant le rejeu` : undefined}
+        />
         {api.origin !== 'api' && <StatCard label="Opérations légitimes réussies" value={formatPercent(dash.data?.legitSuccessRate)} tone="ok" />}
       </div>
 
