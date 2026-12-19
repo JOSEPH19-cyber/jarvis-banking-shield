@@ -34,6 +34,8 @@ export default function DemoCenterPage() {
   const [accounts, setAccounts] = useState(apiCfg?.accounts ?? 1000);
   const [tps, setTps] = useState(6);
   const [seed, setSeed] = useState(apiCfg?.seed ?? 2026);
+  // Mode API : graine aléatoire par défaut, pour des données différentes à chaque rejeu.
+  const [fixedSeed, setFixedSeed] = useState(apiCfg ? !apiCfg.randomSeed : true);
   const [agentMode, setAgentMode] = useState<AgentRunMode>(apiCfg?.mode ?? 'fallback');
   const [error, setError] = useState<string | null>(null);
   const [mockCfg, setMockCfg] = useState({ ...mockBackend.config });
@@ -134,10 +136,48 @@ export default function DemoCenterPage() {
                 <TextInput id="demo-tps" type="number" min={1} max={30} value={tps} onChange={(e) => setTps(Number(e.target.value))} />
               </Field>
             )}
-            <Field label="Graine (rejeu reproductible)" htmlFor="demo-seed">
-              <TextInput id="demo-seed" type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+            <Field label={isApi ? (fixedSeed ? 'Graine fixe' : 'Graine') : 'Graine (rejeu reproductible)'} htmlFor="demo-seed">
+              <TextInput
+                id="demo-seed"
+                type="number"
+                min={0}
+                max={4294967295}
+                value={isApi && !fixedSeed ? '' : seed}
+                placeholder={isApi && !fixedSeed ? 'Tirée au hasard à chaque démarrage' : undefined}
+                disabled={isApi && !fixedSeed}
+                onChange={(e) => setSeed(Number(e.target.value))}
+              />
             </Field>
           </div>
+          {isApi && (
+            <div className="mt-3 space-y-1 text-xs text-ink-muted">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <input type="checkbox" className="accent-jarvis" checked={fixedSeed} onChange={(e) => setFixedSeed(e.target.checked)} />
+                Graine fixe (démonstration reproductible)
+              </label>
+              <p>
+                {fixedSeed
+                  ? 'Chaque rejeu génère exactement les mêmes comptes et transactions.'
+                  : 'Chaque rejeu génère de nouveaux comptes, montants et horaires.'}{' '}
+                Appliqué avec « Préparer le rejeu ».
+              </p>
+              {sim?.seed != null && sim.status !== 'idle' && (
+                <p>
+                  Graine du dernier rejeu : <Mono>{sim.seed}</Mono>{' '}
+                  <button
+                    type="button"
+                    className="text-jarvis hover:underline"
+                    onClick={() => {
+                      setSeed(sim.seed);
+                      setFixedSeed(true);
+                    }}
+                  >
+                    Réutiliser cette graine
+                  </button>
+                </p>
+              )}
+            </div>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="primary"
@@ -150,8 +190,9 @@ export default function DemoCenterPage() {
                     type,
                     accounts: Math.max(minAccounts, Math.min(maxAccounts, accounts || 1000)),
                     txPerTick: Math.max(1, Math.min(30, tps || 6)),
-                    seed: isApi ? Math.max(0, seed || 0) : seed || 1,
+                    seed: isApi ? Math.max(0, Math.min(4294967295, seed || 0)) : seed || 1,
                     agentMode,
+                    randomSeed: isApi ? !fixedSeed : undefined,
                   }),
                 )
               }

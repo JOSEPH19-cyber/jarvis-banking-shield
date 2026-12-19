@@ -73,7 +73,7 @@ export default function OverviewPage() {
           <div className="min-w-0 flex-1">
             {DATA_MODE === 'api' ? (
               <p className="text-sm font-semibold text-ink">
-                Aucun rejeu en cours — {formatNumber(sim?.accountsCount)} comptes seront simulés au démarrage (graine {sim?.seed ?? '—'},{' '}
+                Aucun rejeu en cours — {formatNumber(sim?.accountsCount)} comptes seront simulés au démarrage ({sim?.randomSeed ? 'graine tirée au hasard' : `graine ${sim?.seed ?? '—'}`},{' '}
                 {sim?.agentMode === 'llm' ? 'fournisseur LLM' : 'mode déterministe'})
               </p>
             ) : (

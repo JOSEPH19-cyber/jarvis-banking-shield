@@ -394,6 +394,8 @@ export interface SimulationState {
   accountsCount: number;
   txPerTick: number;
   seed: number;
+  /** Mode API : une nouvelle graine est tirée à chaque démarrage. */
+  randomSeed?: boolean;
 }
 
 export interface SeriesPoint {
@@ -484,6 +486,8 @@ export interface CreateScenarioInput {
   seed: number;
   /** Mode API : `fallback` (secours déterministe) ou `llm` (fournisseur configuré côté backend). */
   agentMode?: AgentRunMode;
+  /** Mode API : tirer une nouvelle graine à chaque démarrage (vrai par défaut). */
+  randomSeed?: boolean;
 }
 
 export type AgentRunMode = 'fallback' | 'llm';
