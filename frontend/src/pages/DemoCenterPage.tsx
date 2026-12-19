@@ -185,8 +185,8 @@ export default function DemoCenterPage() {
               {isApi && status === 'finished' ? 'Nouveau rejeu' : 'Démarrer'}
             </Button>
             {isApi ? (
-              <Button icon={<Square className="h-4 w-4" />} disabled={!allowed || status !== 'running'} onClick={() => run(() => control({ action: 'stop' }))}>
-                Arrêter
+              <Button icon={<Square className="h-4 w-4" />} disabled={!allowed || status !== 'running' || !!sim?.stopping} loading={!!sim?.stopping} onClick={() => run(() => control({ action: 'stop' }))}>
+                {sim?.stopping ? 'Arrêt en cours…' : 'Arrêter'}
               </Button>
             ) : (
               <>

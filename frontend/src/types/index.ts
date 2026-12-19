@@ -271,11 +271,15 @@ export interface AgentActivity {
   campaignId: string | null;
 }
 
+export type DecisionEngine = 'model' | 'deterministic' | 'degraded';
+
 export interface AgentState {
   status: AgentStatus;
   phase: AgentPhase;
   mode: OperatingMode;
   modelAvailable: boolean;
+  /** Moteur de décision du rejeu (mode API) : modèle de langage, secours déterministe choisi, ou secours après panne. */
+  engine?: DecisionEngine;
   currentCampaignId: string | null;
   objective: string;
   evidenceConsulted: string[];
@@ -368,7 +372,7 @@ export interface SecurityPolicy {
 export interface SystemStatus {
   agent: { status: AgentStatus; phase: AgentPhase };
   mode: OperatingMode;
-  model: { name: string; available: boolean; latencyMs: number | null };
+  model: { name: string; available: boolean; latencyMs: number | null; engine?: DecisionEngine };
   services: ServiceStatus[];
   policies: SecurityPolicy[];
   backend: { baseUrl: string; reachable: boolean; version: string | null };
@@ -378,6 +382,8 @@ export interface SimulationState {
   scenarioId: string | null;
   /** Mode API : mode effectif du rejeu JARVIS. */
   agentMode?: AgentRunMode | null;
+  /** Mode API : arrêt demandé, le backend termine son lot en cours (quelques secondes). */
+  stopping?: boolean;
   scenarioType: ScenarioType | null;
   status: SimulationStatus;
   speed: number;

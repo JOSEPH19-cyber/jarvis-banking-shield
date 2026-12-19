@@ -1,4 +1,5 @@
 import type { Money } from '@/types';
+import { DATA_MODE } from '@/api/config';
 
 const fractionCache = new Map<string, number>();
 
@@ -46,8 +47,15 @@ export const formatNumber = (n: number | null | undefined) => (n == null ? '—'
 export const formatPercent = (ratio: number | null | undefined, digits = 1) =>
   ratio == null ? '—' : `${(ratio * 100).toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
 
+/**
+ * Heure d'un événement. En mode API, l'horloge simulée du rejeu couvre plusieurs jours :
+ * on affiche alors aussi le jour et le mois (« 16/05 02:26 »).
+ */
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return '—';
+  if (DATA_MODE === 'api') {
+    return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
   return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 

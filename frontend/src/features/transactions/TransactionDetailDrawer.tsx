@@ -28,7 +28,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                 { label: 'Compte', value: <Mono>{t.accountId}</Mono> },
                 { label: 'Date et heure', value: formatDateTime(t.timestamp) },
                 { label: 'Montant', value: <Mono>{formatMoney(t.amount)}</Mono> },
-                { label: 'Canal', value: t.channel ? channelLabel[t.channel] : '—' },
+                { label: 'Canal', value: t.channel ? channelLabel[t.channel] : 'Non transmis par le backend' },
                 { label: 'Bénéficiaire', value: <Mono>{t.beneficiaryId}</Mono> },
                 { label: "Score d'anomalie", value: <ScoreBar value={t.anomalyScore} label="Score d'anomalie" /> },
                 { label: 'Niveau de risque', value: <RiskBadge level={t.riskLevel} /> },
