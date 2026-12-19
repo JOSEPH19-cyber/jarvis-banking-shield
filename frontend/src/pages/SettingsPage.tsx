@@ -8,7 +8,8 @@ import { useRole } from '@/features/simulation/roles';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
-import { Toggle } from '@/components/common/Fields';
+import { Field, TextInput, Toggle } from '@/components/common/Fields';
+import { getSocToken, setSocToken } from '@/api/httpService';
 import { QueryView } from '@/components/common/States';
 import { ConnectionDot, DefinitionList, MockNotice, Mono } from '@/components/common/Misc';
 import { Badge, RiskBadge } from '@/components/common/Badge';
@@ -32,6 +33,15 @@ export default function SettingsPage() {
   const system = useQuery({ queryKey: qk.system, queryFn: () => api.getSystemStatus(), refetchInterval: 5000 });
   const [streamStats, setStreamStats] = useState({ received: 0, duplicates: 0, reconnections: 0, lastSeq: 0 });
   const isAdmin = can('change_settings');
+  const isApi = DATA_MODE === 'api';
+  const [socInput, setSocInput] = useState('');
+  const [socSaved, setSocSaved] = useState(() => !!getSocToken());
+  const saveSoc = (value: string | null) => {
+    setSocToken(value);
+    setSocSaved(!!getSocToken());
+    setSocInput('');
+    qc.invalidateQueries({ queryKey: qk.system });
+  };
 
   useEffect(() => {
     const t = setInterval(() => setStreamStats({ received: stream.received, duplicates: stream.duplicates, reconnections: stream.reconnections, lastSeq: stream.lastSeq }), 1000);
@@ -54,15 +64,26 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Card title="Configuration de la simulation" actions={<Link to="/demo" className="text-xs text-jarvis hover:underline">Centre de démonstration</Link>}>
           <DefinitionList
-            items={[
-              { label: 'Scénario', value: sim?.scenarioType ? scenarioLabel[sim.scenarioType] : '—' },
-              { label: 'Identifiant', value: <Mono>{sim?.scenarioId ?? '—'}</Mono> },
-              { label: 'État', value: sim ? simulationStatusLabel[sim.status] : '—' },
-              { label: 'Comptes simulés', value: <Mono>{sim?.accountsCount ?? '—'}</Mono> },
-              { label: 'Transactions / seconde', value: <Mono>{sim?.txPerTick ?? '—'}</Mono> },
-              { label: 'Vitesse', value: <Mono>×{sim?.speed ?? 1}</Mono> },
-              { label: 'Graine', value: <Mono>{sim?.seed ?? '—'}</Mono> },
-            ]}
+            items={
+              isApi
+                ? [
+                    { label: 'Rejeu JARVIS', value: <Mono className="break-all">{sim?.scenarioId ?? '—'}</Mono> },
+                    { label: 'État', value: sim ? simulationStatusLabel[sim.status] : '—' },
+                    { label: "Mode de l'agent", value: <Mono>{sim?.agentMode ?? '—'}</Mono> },
+                    { label: 'Comptes simulés', value: <Mono>{sim?.accountsCount ?? '—'}</Mono> },
+                    { label: 'Graine', value: <Mono>{sim?.seed ?? '—'}</Mono> },
+                    { label: 'Revue SOC interactive', value: socSaved ? 'Activée (human_review)' : 'Désactivée' },
+                  ]
+                : [
+                    { label: 'Scénario', value: sim?.scenarioType ? scenarioLabel[sim.scenarioType] : '—' },
+                    { label: 'Identifiant', value: <Mono>{sim?.scenarioId ?? '—'}</Mono> },
+                    { label: 'État', value: sim ? simulationStatusLabel[sim.status] : '—' },
+                    { label: 'Comptes simulés', value: <Mono>{sim?.accountsCount ?? '—'}</Mono> },
+                    { label: 'Transactions / seconde', value: <Mono>{sim?.txPerTick ?? '—'}</Mono> },
+                    { label: 'Vitesse', value: <Mono>×{sim?.speed ?? 1}</Mono> },
+                    { label: 'Graine', value: <Mono>{sim?.seed ?? '—'}</Mono> },
+                  ]
+            }
           />
         </Card>
 
@@ -102,15 +123,23 @@ export default function SettingsPage() {
                   ]}
                 />
                 <div className="mt-5 border-t border-panel-line pt-4">
-                  <Toggle
-                    id="manual-mode"
-                    label="Mode manuel"
-                    description="Toute mesure au-delà de la surveillance renforcée exige une validation humaine."
-                    checked={s.mode === 'manual'}
-                    disabled={!isAdmin || !scenarioId || setMode.isPending}
-                    onChange={(v) => setMode.mutate(v)}
-                  />
-                  {setMode.isError && <p role="alert" className="mt-2 text-xs text-critical-ink">Modification refusée ou indisponible côté backend.</p>}
+                  {isApi ? (
+                    <p className="text-sm text-ink-muted">
+                      Le backend n’a pas de mode manuel : les suspensions sont toujours refusées en automatique et la première intervention critique peut être soumise à l’approbation SOC (voir « Contrôle SOC »).
+                    </p>
+                  ) : (
+                    <>
+                      <Toggle
+                        id="manual-mode"
+                        label="Mode manuel"
+                        description="Toute mesure au-delà de la surveillance renforcée exige une validation humaine."
+                        checked={s.mode === 'manual'}
+                        disabled={!isAdmin || !scenarioId || setMode.isPending}
+                        onChange={(v) => setMode.mutate(v)}
+                      />
+                      {setMode.isError && <p role="alert" className="mt-2 text-xs text-critical-ink">Modification refusée ou indisponible côté backend.</p>}
+                    </>
+                  )}
                 </div>
               </>
             )}
@@ -136,6 +165,34 @@ export default function SettingsPage() {
             )}
           </QueryView>
         </Card>
+
+        {isApi && (
+          <Card title="Contrôle SOC" subtitle="Secret Bearer exigé par POST /agent/runs/{id}/approvals/{id}/approve|refuse" className="xl:col-span-2">
+            <p className="mb-3 text-sm text-ink-muted">
+              Saisissez le secret défini dans <Mono>JARVIS_SOC_TOKEN</Mono> côté backend (au moins 24 caractères). Il reste dans cet onglet (stockage de session) et n’est jamais écrit dans un fichier. Lorsqu’il est renseigné, les nouveaux rejeux démarrent avec la revue humaine (<Mono>human_review</Mono>) : la première intervention critique attend votre décision pendant 60 secondes dans le Centre de commandement.
+            </p>
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (socInput.trim()) saveSoc(socInput);
+              }}
+            >
+              <Field label="Secret SOC local" htmlFor="soc-token">
+                <TextInput id="soc-token" type="password" autoComplete="off" value={socInput} onChange={(e) => setSocInput(e.target.value)} placeholder={socSaved ? 'Secret enregistré pour cette session' : 'Au moins 24 caractères'} disabled={!isAdmin} />
+              </Field>
+              <Button size="sm" variant="primary" type="submit" disabled={!isAdmin || socInput.trim().length < 24}>
+                Enregistrer
+              </Button>
+              {socSaved && (
+                <Button size="sm" type="button" disabled={!isAdmin} onClick={() => saveSoc(null)}>
+                  Effacer
+                </Button>
+              )}
+              <Badge tone={socSaved ? 'ok' : 'neutral'}>{socSaved ? 'Revue SOC activée' : 'Revue SOC désactivée'}</Badge>
+            </form>
+          </Card>
+        )}
 
         <Card title="Politiques de sécurité" subtitle="Consultation — les politiques sont appliquées par le moteur de politiques du backend" className="xl:col-span-2">
           <QueryView query={system} isEmpty={(s) => s.policies.length === 0}>

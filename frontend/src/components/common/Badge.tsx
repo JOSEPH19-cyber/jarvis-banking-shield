@@ -57,6 +57,7 @@ const txTone: Record<TransactionStatus, Tone> = {
   approved: 'neutral',
   under_review: 'watch',
   step_up_required: 'jarvis',
+  step_up_passed: 'ok',
   step_up_failed: 'jarvis',
   held: 'jarvis',
   released: 'ok',

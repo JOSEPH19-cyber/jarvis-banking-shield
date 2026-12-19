@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Pause, Play, Search, X } from 'lucide-react';
-import { api } from '@/api';
+import { api, DATA_MODE } from '@/api';
+import { SIM_CURRENCY } from '@/api/backend/projection';
 import { qk } from '@/api/queryKeys';
 import { useScenarioQuery } from '@/hooks/useScenarioQuery';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -25,7 +26,7 @@ const columns: Column<Transaction>[] = [
   { key: 'acc', header: 'Compte', render: (t) => <Mono className="text-ink-muted">{t.accountId}</Mono> },
   { key: 'time', header: 'Date et heure', render: (t) => <Mono className="text-ink-muted">{formatTime(t.timestamp)}</Mono>, hideBelow: 'md' },
   { key: 'amount', header: 'Montant', render: (t) => <Mono>{formatMoney(t.amount)}</Mono>, className: 'text-right' },
-  { key: 'channel', header: 'Canal', render: (t) => <span className="text-ink-muted">{channelLabel[t.channel]}</span>, hideBelow: 'xl' },
+  { key: 'channel', header: 'Canal', render: (t) => <span className="text-ink-muted">{t.channel ? channelLabel[t.channel] : '—'}</span>, hideBelow: 'xl' },
   { key: 'benef', header: 'Bénéficiaire', render: (t) => <Mono className="text-ink-muted">{t.beneficiaryId}</Mono>, hideBelow: 'lg' },
   { key: 'score', header: "Score d'anomalie", render: (t) => <ScoreBar value={t.anomalyScore} label={`Score d'anomalie ${t.id}`} />, hideBelow: 'sm' },
   { key: 'risk', header: 'Risque', render: (t) => <RiskBadge level={t.riskLevel} /> },
@@ -39,7 +40,8 @@ export default function TransactionsPage() {
   const [account, setAccount] = useState(params.get('account') ?? '');
   const [risk, setRisk] = useState<RiskLevel | ''>((params.get('risk') as RiskLevel) ?? '');
   const [status, setStatus] = useState<TransactionStatus | ''>('');
-  const [currency, setCurrency] = useState('USD');
+  // Mode API : montants en centièmes de SIM, unité fictive du backend.
+  const [currency, setCurrency] = useState(DATA_MODE === 'api' ? SIM_CURRENCY : 'USD');
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [page, setPage] = useState(1);
@@ -139,8 +141,14 @@ export default function TransactionsPage() {
                 Devise du filtre
               </label>
               <SelectInput id="tx-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-20 shrink-0">
-                <option value="USD">USD</option>
-                <option value="CDF">CDF</option>
+                {DATA_MODE === 'api' ? (
+                  <option value={SIM_CURRENCY}>{SIM_CURRENCY}</option>
+                ) : (
+                  <>
+                    <option value="USD">USD</option>
+                    <option value="CDF">CDF</option>
+                  </>
+                )}
               </SelectInput>
               <TextInput id="tx-min" type="number" min={0} inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Min" aria-label="Montant minimum" />
               <TextInput type="number" min={0} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} placeholder="Max" aria-label="Montant maximum" />

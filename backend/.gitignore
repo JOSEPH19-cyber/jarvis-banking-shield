@@ -1,0 +1,35 @@
+.venv/
+.venv-phase2/
+__pycache__/
+.pytest_cache/
+.env
+var/
+*.egg-info/
+
+# Fichiers de configuration sensibles
+.env.*
+!.env.example
+
+# Bases de donnees locales
+*.sqlite
+*.sqlite3
+*.db
+
+# Fichiers Python generes
+*.pyc
+*.pyo
+build/
+dist/
+
+# Fichiers de developpement
+.vscode/
+.idea/
+
+# Dependances et compilation frontend
+node_modules/
+.next/
+
+# Fichiers systeme et journaux
+.DS_Store
+Thumbs.db
+*.log

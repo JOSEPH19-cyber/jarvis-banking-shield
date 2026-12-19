@@ -26,7 +26,13 @@ const columns: Column<Account>[] = [
     header: 'Profil comportemental',
     render: (a) => (
       <span className="text-xs text-ink-muted">
-        {segmentLabel[a.profile.segment]} · ≈ {formatMoney(a.profile.avgAmount, { compact: true })} · {a.profile.homeRegion}
+        {a.profile ? (
+          <>
+            {segmentLabel[a.profile.segment]} · ≈ {formatMoney(a.profile.avgAmount, { compact: true })} · {a.profile.homeRegion}
+          </>
+        ) : (
+          <span className="font-mono">{a.profileRef ?? '—'}</span>
+        )}
       </span>
     ),
     hideBelow: 'md',
@@ -132,16 +138,29 @@ export default function AccountsPage() {
                 ]}
               />
               <SectionTitle>Profil comportemental</SectionTitle>
-              <DefinitionList
-                items={[
-                  { label: 'Segment', value: segmentLabel[a.profile.segment] },
-                  { label: 'Montant moyen', value: <Mono>{formatMoney(a.profile.avgAmount)}</Mono> },
-                  { label: 'Canaux habituels', value: a.profile.usualChannels.map((c) => channelLabel[c]).join(', ') },
-                  { label: 'Horaires habituels', value: `${a.profile.usualHours[0]} h – ${a.profile.usualHours[1]} h` },
-                  { label: 'Opérations / mois', value: a.profile.monthlyTxCount },
-                  { label: 'Bénéficiaires connus', value: a.profile.knownBeneficiaries },
-                ]}
-              />
+              {a.profile ? (
+                <DefinitionList
+                  items={[
+                    { label: 'Segment', value: segmentLabel[a.profile.segment] },
+                    { label: 'Montant moyen', value: <Mono>{formatMoney(a.profile.avgAmount)}</Mono> },
+                    { label: 'Canaux habituels', value: a.profile.usualChannels.map((c) => channelLabel[c]).join(', ') },
+                    { label: 'Horaires habituels', value: `${a.profile.usualHours[0]} h – ${a.profile.usualHours[1]} h` },
+                    { label: 'Opérations / mois', value: a.profile.monthlyTxCount },
+                    { label: 'Bénéficiaires connus', value: a.profile.knownBeneficiaries },
+                  ]}
+                />
+              ) : (
+                <p className="text-sm text-ink-muted">
+                  Profil détaillé non exposé par le backend
+                  {a.profileRef && (
+                    <>
+                      {' '}
+                      — référence <Mono>{a.profileRef}</Mono>
+                    </>
+                  )}
+                  .
+                </p>
+              )}
               {a.exposure && (
                 <>
                   <SectionTitle>Exposition</SectionTitle>

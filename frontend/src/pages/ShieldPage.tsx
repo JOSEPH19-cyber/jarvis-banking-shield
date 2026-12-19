@@ -41,9 +41,12 @@ export default function ShieldPage() {
     if (!g) return null;
     const partOf = new Set(g.relations.filter((r) => r.kind === 'part_of').map((r) => r.source));
     const accounts = g.nodes.filter((n) => n.kind === 'account');
+    // Statut explicite du backend si disponible, sinon convention du simulateur local (relation « part_of »).
+    const isIncident = (a: (typeof accounts)[number]) => (a.exposureStatus != null ? a.exposureStatus === 'incident' : partOf.has(a.id));
+    const isExposed = (a: (typeof accounts)[number]) => (a.exposureStatus != null ? a.exposureStatus === 'exposed' : !partOf.has(a.id));
     return {
-      incidents: accounts.filter((a) => partOf.has(a.id)),
-      exposed: accounts.filter((a) => !partOf.has(a.id)),
+      incidents: accounts.filter(isIncident),
+      exposed: accounts.filter(isExposed),
       protectedCount: accounts.filter((a) => a.protected).length,
     };
   }, [graph.data]);

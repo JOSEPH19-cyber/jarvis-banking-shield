@@ -62,13 +62,16 @@ import { channelLabel, protectionLabel } from '@/utils/labels';
 import { formatMoney } from '@/utils/format';
 
 interface InternalTx extends Transaction {
+  channel: Channel;
   /** Vérité terrain connue du simulateur uniquement (sert aux métriques d'évaluation). */
   fraud: boolean;
   evidenceIds: string[];
   decisionId: string | null;
 }
 
+/** Le simulateur local connaît toujours le profil complet et le canal. */
 interface InternalAccount extends Account {
+  profile: ProfileSnapshot;
   interventions: Intervention[];
 }
 

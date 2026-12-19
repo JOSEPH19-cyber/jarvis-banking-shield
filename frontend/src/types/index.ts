@@ -12,12 +12,14 @@ export type RiskLevel = 'low' | 'moderate' | 'high' | 'critical';
 /** Mesures proportionnées du Predictive Shield (section 3 du CDC). */
 export type ProtectionKind = 'normal' | 'enhanced_monitoring' | 'step_up_auth' | 'transaction_hold';
 
-export type Channel = 'mobile' | 'web' | 'atm' | 'agency' | 'mobile_money' | 'pos';
+/** Canaux : `mobile | web | branch` côté backend ; les autres valeurs ne servent qu'au simulateur local. */
+export type Channel = 'mobile' | 'web' | 'branch' | 'atm' | 'agency' | 'mobile_money' | 'pos';
 
 export type TransactionStatus =
   | 'approved'
   | 'under_review'
   | 'step_up_required'
+  | 'step_up_passed'
   | 'step_up_failed'
   | 'held'
   | 'released';
@@ -76,7 +78,10 @@ export interface VerificationResult {
 
 export interface Account {
   id: string;
-  profile: ProfileSnapshot;
+  /** Profil détaillé : absent en mode API (le backend n'expose qu'une référence de profil). */
+  profile: ProfileSnapshot | null;
+  /** Référence de profil du détecteur (ex. compte:ACC-00001:v1), lorsqu'elle est connue. */
+  profileRef?: string | null;
   riskLevel: RiskLevel;
   anomalyCount: number;
   campaignIds: string[];
@@ -102,8 +107,10 @@ export interface Transaction {
   accountId: string;
   timestamp: string;
   amount: Money;
-  channel: Channel;
+  /** Canal : inconnu (null) pour les opérations non analysées en détail par le backend. */
+  channel: Channel | null;
   beneficiaryId: string;
+  deviceId?: string | null;
   anomalyScore: number;
   riskLevel: RiskLevel;
   status: TransactionStatus;
@@ -124,7 +131,11 @@ export interface ExplanatoryFactor {
 }
 
 export interface TransactionDetail extends Transaction {
-  profile: ProfileSnapshot;
+  profile: ProfileSnapshot | null;
+  profileRef?: string | null;
+  /** Explication textuelle fournie par le détecteur. */
+  explanation?: string | null;
+  threshold?: number | null;
   deviations: Deviation[];
   factors: ExplanatoryFactor[];
   evidence: CampaignEvidence[];
@@ -186,6 +197,8 @@ export interface GraphNode {
   riskLevel: RiskLevel | null;
   protected: boolean;
   addedSeq: number;
+  /** Statut d'exposition d'un compte, lorsqu'il est fourni par le backend. */
+  exposureStatus?: 'incident' | 'exposed' | 'unaffected' | null;
 }
 
 export type RelationKind = 'initiated' | 'paid_to' | 'shares_signal' | 'part_of' | 'exposed_via';
@@ -289,7 +302,8 @@ export interface ClientNotification {
   at: string;
   recipientId: string;
   reason: string;
-  channel: 'sms' | 'email' | 'push';
+  /** Canal de diffusion : non communiqué par le backend (null). */
+  channel: 'sms' | 'email' | 'push' | null;
   content: string;
   status: 'queued' | 'sent_simulated' | 'failed';
 }
@@ -362,6 +376,8 @@ export interface SystemStatus {
 
 export interface SimulationState {
   scenarioId: string | null;
+  /** Mode API : mode effectif du rejeu JARVIS. */
+  agentMode?: AgentRunMode | null;
   scenarioType: ScenarioType | null;
   status: SimulationStatus;
   speed: number;
@@ -451,11 +467,17 @@ export type ControlAction =
   | { action: 'pause' }
   | { action: 'resume' }
   | { action: 'reset' }
-  | { action: 'speed'; speed: number };
+  | { action: 'speed'; speed: number }
+  /** Arrêt définitif d'un rejeu (mode API : POST /agent/runs/{id}/stop). */
+  | { action: 'stop' };
 
 export interface CreateScenarioInput {
   type: ScenarioType;
   accounts: number;
   txPerTick: number;
   seed: number;
+  /** Mode API : `fallback` (secours déterministe) ou `llm` (fournisseur configuré côté backend). */
+  agentMode?: AgentRunMode;
 }
+
+export type AgentRunMode = 'fallback' | 'llm';

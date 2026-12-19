@@ -28,7 +28,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                 { label: 'Compte', value: <Mono>{t.accountId}</Mono> },
                 { label: 'Date et heure', value: formatDateTime(t.timestamp) },
                 { label: 'Montant', value: <Mono>{formatMoney(t.amount)}</Mono> },
-                { label: 'Canal', value: channelLabel[t.channel] },
+                { label: 'Canal', value: t.channel ? channelLabel[t.channel] : '—' },
                 { label: 'Bénéficiaire', value: <Mono>{t.beneficiaryId}</Mono> },
                 { label: "Score d'anomalie", value: <ScoreBar value={t.anomalyScore} label="Score d'anomalie" /> },
                 { label: 'Niveau de risque', value: <RiskBadge level={t.riskLevel} /> },
@@ -48,16 +48,27 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
             />
 
             <SectionTitle>Profil de référence</SectionTitle>
-            <DefinitionList
-              items={[
-                { label: 'Segment', value: t.profile.segment },
-                { label: 'Montant moyen', value: <Mono>{formatMoney(t.profile.avgAmount)}</Mono> },
-                { label: 'Canaux habituels', value: t.profile.usualChannels.map((c) => channelLabel[c]).join(', ') },
-                { label: 'Horaires habituels', value: `${t.profile.usualHours[0]} h – ${t.profile.usualHours[1]} h` },
-                { label: 'Opérations / mois', value: t.profile.monthlyTxCount },
-                { label: 'Région', value: t.profile.homeRegion },
-              ]}
-            />
+            {t.profile ? (
+              <DefinitionList
+                items={[
+                  { label: 'Segment', value: t.profile.segment },
+                  { label: 'Montant moyen', value: <Mono>{formatMoney(t.profile.avgAmount)}</Mono> },
+                  { label: 'Canaux habituels', value: t.profile.usualChannels.map((c) => channelLabel[c]).join(', ') },
+                  { label: 'Horaires habituels', value: `${t.profile.usualHours[0]} h – ${t.profile.usualHours[1]} h` },
+                  { label: 'Opérations / mois', value: t.profile.monthlyTxCount },
+                  { label: 'Région', value: t.profile.homeRegion },
+                ]}
+              />
+            ) : (
+              <DefinitionList
+                items={[
+                  { label: 'Référence du profil', value: <Mono>{t.profileRef ?? '—'}</Mono> },
+                  { label: 'Seuil du détecteur', value: <Mono>{t.threshold != null ? t.threshold.toFixed(4).replace('.', ',') : '—'}</Mono> },
+                  { label: 'Appareil', value: <Mono>{t.deviceId ?? '—'}</Mono> },
+                  { label: 'Explication', value: t.explanation ?? 'Opération non signalée par le détecteur.' },
+                ]}
+              />
+            )}
 
             <SectionTitle>Écarts observés</SectionTitle>
             <div className="overflow-x-auto">
