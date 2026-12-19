@@ -71,7 +71,7 @@ export default function SettingsPage() {
                     { label: 'État', value: sim ? simulationStatusLabel[sim.status] : '—' },
                     { label: "Mode de l'agent", value: <Mono>{sim?.agentMode ?? '—'}</Mono> },
                     { label: 'Comptes simulés', value: <Mono>{sim?.accountsCount ?? '—'}</Mono> },
-                    { label: 'Graine', value: <Mono>{sim?.seed ?? '—'}</Mono> },
+                    { label: 'Graine', value: <><Mono>{sim?.seed ?? '—'}</Mono> {sim?.randomSeed ? <span className="text-xs text-ink-muted">(tirée au hasard à chaque démarrage)</span> : <span className="text-xs text-ink-muted">(fixe)</span>}</> },
                     { label: 'Revue SOC interactive', value: socSaved ? 'Activée (human_review)' : 'Désactivée' },
                   ]
                 : [

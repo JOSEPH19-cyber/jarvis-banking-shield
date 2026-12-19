@@ -620,6 +620,8 @@ export class RunProjection {
       campaignsSuspected: this.campaigns.size,
       exposedAccounts: this.indicators?.exposed_accounts ?? exposures.filter((x) => x.status === 'exposed').length,
       activeProtections: protections.filter((p) => p.status === 'active').length,
+      // Les protections durent au plus 90 min simulées : à la fin du rejeu, aucune n'est encore active.
+      appliedProtections: protections.length,
       heldTransactions: blocked.length,
       prevented: sim(blocked.reduce((s, t) => s + t.outcome.evidence.amount_minor, 0)),
       // Les étiquettes légitime/frauduleux restent dans l'évaluateur du backend : non disponible ici.

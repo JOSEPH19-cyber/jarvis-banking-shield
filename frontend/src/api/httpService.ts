@@ -26,13 +26,25 @@ const ACK_KEY = 'jarvis.api.acknowledged';
 export const DRAFT_RUN_ID = 'rejeu-a-demarrer';
 
 export interface RunConfig {
+  /** Graine du dernier rejeu démarré, ou graine fixe choisie. Le backend génère les mêmes données pour une même graine. */
   seed: number;
   /** 30 à 3 000 comptes (contrainte du backend). */
   accounts: number;
   mode: BRunMode;
+  /** Vrai : une nouvelle graine est tirée à chaque démarrage, donc des données différentes à chaque rejeu. */
+  randomSeed: boolean;
 }
 
-const DEFAULT_CONFIG: RunConfig = { seed: 42, accounts: 1000, mode: 'fallback' };
+const DEFAULT_CONFIG: RunConfig = { seed: 42, accounts: 1000, mode: 'fallback', randomSeed: true };
+
+/** Graine aléatoire dans l'intervalle accepté par le backend (0 à 2^32 − 1). */
+function drawSeed(): number {
+  try {
+    return crypto.getRandomValues(new Uint32Array(1))[0];
+  } catch {
+    return Math.floor(Math.random() * 2 ** 32);
+  }
+}
 
 // ───────────── Stockage local ─────────────
 
@@ -153,6 +165,7 @@ function toSimulation(state: BRunState | null, cfg: RunConfig): SimulationState 
     accountsCount: cfg.accounts,
     txPerTick: 0,
     seed: cfg.seed,
+    randomSeed: cfg.randomSeed,
   };
 }
 
@@ -198,6 +211,7 @@ export const httpService: JarvisService = {
       seed: Math.max(0, Math.round(input.seed || 0)),
       accounts: Math.max(30, Math.min(3000, Math.round(input.accounts || DEFAULT_CONFIG.accounts))),
       mode: input.agentMode ?? 'fallback',
+      randomSeed: input.randomSeed ?? true,
     };
     write(localStorage, CONFIG_KEY, JSON.stringify(cfg));
     setStoredRunId(null);
@@ -211,14 +225,18 @@ export const httpService: JarvisService = {
     switch (action.action) {
       case 'start': {
         const token = getSocToken();
+        // Graine aléatoire : nouvelles données à chaque rejeu. Graine fixe : rejeu identique (démonstration, reproduction d'un bug).
+        const run: RunConfig = cfg.randomSeed ? { ...cfg, seed: drawSeed() } : cfg;
         const state = await http<BRunState>('/agent/runs', {
           method: 'POST',
-          body: JSON.stringify({ seed: cfg.seed, accounts: cfg.accounts, mode: cfg.mode, ...(token ? { human_review: true } : {}) }),
+          body: JSON.stringify({ seed: run.seed, accounts: run.accounts, mode: run.mode, ...(token ? { human_review: true } : {}) }),
         });
+        // La graine utilisée est conservée pour l'afficher et pouvoir rejouer exactement ce rejeu.
+        write(localStorage, CONFIG_KEY, JSON.stringify(run));
         setStoredRunId(state.id);
         lastRunState = state;
         ensureProjection(state.id);
-        return toSimulation(state, cfg);
+        return toSimulation(state, run);
       }
       case 'stop': {
         if (id === DRAFT_RUN_ID) return toSimulation(null, cfg);
