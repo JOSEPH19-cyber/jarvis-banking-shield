@@ -28,6 +28,13 @@ export function SimulationControls({ size = 'sm' }: { size?: 'sm' | 'md' }) {
   );
   const allowed = can('control_simulation');
   const title = allowed ? undefined : 'Réservé au responsable de sécurité ou à l’administrateur';
+  // Le backend termine son lot en cours avant de s'arrêter : on le signale au lieu de laisser « Arrêter » actif.
+  if (sim.status === 'running' && DATA_MODE === 'api' && sim.stopping)
+    return withError(
+      <Button size={size} loading disabled title="Le backend termine son lot en cours">
+        Arrêt en cours…
+      </Button>,
+    );
   // Le backend ne sait pas suspendre un rejeu : on propose son arrêt définitif.
   if (sim.status === 'running' && DATA_MODE === 'api')
     return withError(

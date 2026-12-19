@@ -34,7 +34,8 @@ export function SimulationProvider({ children }: { children: ReactNode }) {
   const simQuery = useQuery({
     queryKey: qk.simulation,
     queryFn: () => api.getSimulation(),
-    refetchInterval: api.origin === 'api' ? 5000 : false,
+    // Pendant un arrêt, l'état est relu plus souvent pour libérer les commandes dès que le backend a fini.
+    refetchInterval: (q) => (api.origin !== 'api' ? false : q.state.data?.stopping ? 500 : 5000),
   });
 
   const createMutation = useMutation({

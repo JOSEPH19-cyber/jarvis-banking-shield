@@ -19,6 +19,8 @@ import type { BAgentEvent, BApproval, BRunMode, BRunState, BTool } from './backe
 const RUN_KEY = 'jarvis.api.runId';
 const CONFIG_KEY = 'jarvis.api.runConfig';
 const SOC_TOKEN_KEY = 'jarvis.api.socToken';
+/** Alertes prises en compte : le backend ne les enregistre pas, on les garde dans le navigateur pour le rejeu courant. */
+const ACK_KEY = 'jarvis.api.acknowledged';
 
 /** Identifiant affiché tant qu'aucun rejeu n'a été démarré sur le backend. */
 export const DRAFT_RUN_ID = 'rejeu-a-demarrer';
@@ -69,6 +71,20 @@ export function setSocToken(token: string | null) {
   write(sessionStorage, SOC_TOKEN_KEY, token && token.trim() ? token.trim() : null);
 }
 
+function readAcks(runId: string): string[] {
+  try {
+    const v = JSON.parse(read(localStorage, ACK_KEY) ?? 'null') as { runId?: string; ids?: string[] } | null;
+    return v?.runId === runId && Array.isArray(v.ids) ? v.ids : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAck(runId: string, alertId: string) {
+  const ids = [...new Set([...readAcks(runId), alertId])];
+  write(localStorage, ACK_KEY, JSON.stringify({ runId, ids }));
+}
+
 const storedRunId = () => read(localStorage, RUN_KEY);
 const setStoredRunId = (id: string | null) => write(localStorage, RUN_KEY, id);
 
@@ -109,11 +125,11 @@ let lastRunState: BRunState | null = null;
 function projectionFor(id: string): RunProjection {
   if (projection?.runId === id) return projection;
   // Requête pour un autre rejeu que celui suivi : vue vide, le flux la remplira.
-  return new RunProjection(id);
+  return new RunProjection(id, readAcks(id));
 }
 
 function ensureProjection(id: string): RunProjection {
-  if (projection?.runId !== id) projection = new RunProjection(id);
+  if (projection?.runId !== id) projection = new RunProjection(id, readAcks(id));
   return projection;
 }
 
@@ -127,6 +143,7 @@ function toSimulation(state: BRunState | null, cfg: RunConfig): SimulationState 
     scenarioId: state?.id ?? DRAFT_RUN_ID,
     scenarioType: null,
     agentMode: state?.mode ?? cfg.mode,
+    stopping: !!state && state.status === 'running' && state.stopped,
     status: !state ? 'idle' : state.status === 'running' ? 'running' : 'finished',
     speed: 1,
     tick,
@@ -290,6 +307,7 @@ export const httpService: JarvisService = {
         name: (run?.mode ?? getRunConfig().mode) === 'llm' ? 'Fournisseur LLM (configuré côté backend)' : 'Secours déterministe (mode fallback)',
         available: reachable && !p?.degraded,
         latencyMs: null,
+        engine: p ? p.engine() : getRunConfig().mode === 'llm' ? 'model' : 'deterministic',
       },
       services: [
         { id: 'backend', name: 'API FastAPI JARVIS', status: reachable ? 'operational' : 'down', latencyMs },
@@ -321,6 +339,7 @@ export const httpService: JarvisService = {
   },
 
   async acknowledgeAlert(id, alertId) {
+    saveAck(id, alertId);
     projectionFor(id).acknowledge(alertId);
   },
 
@@ -347,8 +366,17 @@ export const httpService: JarvisService = {
       const out: StreamEvent = { seq: ev.sequence, type: KIND_TO_STREAM[ev.kind] ?? 'agent', at: new Date().toISOString(), payload: ev };
       h.onEvent(out);
     });
-    es.addEventListener('complete', () => {
+    es.addEventListener('complete', (msg) => {
       p.markComplete();
+      // Le backend transmet l'état final : toutes les vues passent en « terminé » sans attendre la relecture périodique.
+      let status: BRunState['status'] = 'complete';
+      try {
+        const s = (JSON.parse((msg as MessageEvent).data) as { status?: BRunState['status'] }).status;
+        if (s) status = s;
+      } catch {
+        /* état par défaut : terminé */
+      }
+      if (lastRunState?.id === id) lastRunState = { ...lastRunState, status, stopped: lastRunState.stopped || status === 'stopped' };
       es.close();
       h.onEvent({ seq: p.lastSeq + 0.5, type: 'end', at: new Date().toISOString() });
     });

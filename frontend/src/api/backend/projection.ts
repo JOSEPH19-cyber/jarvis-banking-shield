@@ -24,6 +24,7 @@ import type {
   ClientNotification,
   Decision,
   DashboardSummary,
+  DecisionEngine,
   ExposureAssessment,
   GraphData,
   GraphNode,
@@ -170,6 +171,8 @@ export class RunProjection {
   private campaignSeq = new Map<string, number>();
   private snapshots = new Map<string, { snap: BRiskSnapshot; seq: number }>();
   private latestExposure = new Map<string, BExposure>();
+  /** Comptes vus « exposés » dans au moins un instantané, par campagne : c'est ce que compte le bilan du backend. */
+  private exposedEver = new Map<string, Set<string>>();
   private decisions: BDecision[] = [];
   private approvals = new Map<string, BApproval>();
   private outcomes: { outcome: BOutcome; seq: number }[] = [];
@@ -185,8 +188,9 @@ export class RunProjection {
   stageIndex = 0;
   private simNow: string | null = null;
 
-  constructor(runId: string) {
+  constructor(runId: string, acknowledged: Iterable<string> = []) {
     this.runId = runId;
+    this.acknowledged = new Set(acknowledged);
   }
 
   /** Applique un événement du journal. Renvoie false pour un doublon. */
@@ -228,6 +232,12 @@ export class RunProjection {
         const s = p as unknown as BRiskSnapshot;
         const cid = s.graph?.campaign.campaign_id ?? s.exposures[0]?.campaign_id ?? null;
         if (cid) this.snapshots.set(cid, { snap: s, seq: e.sequence });
+        for (const x of s.exposures) {
+          if (x.status !== 'exposed') continue;
+          const set = this.exposedEver.get(x.campaign_id) ?? new Set<string>();
+          set.add(x.account_id);
+          this.exposedEver.set(x.campaign_id, set);
+        }
         for (const x of s.exposures) {
           const prev = this.latestExposure.get(x.account_id);
           if (!prev || prev.status === 'unaffected' || x.status !== 'unaffected' || prev.campaign_id === x.campaign_id) this.latestExposure.set(x.account_id, x);
@@ -321,6 +331,12 @@ export class RunProjection {
         break;
     }
     return true;
+  }
+
+  /** Moteur de décision : un événement « degraded » signale le passage en secours après une panne du fournisseur. */
+  engine(): DecisionEngine {
+    if (this.degraded) return 'degraded';
+    return this.mode === 'llm' ? 'model' : 'deterministic';
   }
 
   markComplete() {
@@ -514,11 +530,22 @@ export class RunProjection {
     return ev.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
 
+  /**
+   * Comptes exposés d'une campagne. Pendant le rejeu : dernier instantané.
+   * Après le bilan du backend (événement « indicators ») : tous les comptes exposés au cours du rejeu,
+   * pour afficher partout le chiffre du bilan.
+   */
+  private exposedIds(campaignId: string): string[] {
+    if (this.indicators) return [...(this.exposedEver.get(campaignId) ?? [])].sort();
+    const snap = this.snapshots.get(campaignId)?.snap;
+    return snap ? snap.exposures.filter((x) => x.status === 'exposed').map((x) => x.account_id) : [];
+  }
+
   private toCampaign(c: BCampaign): Campaign {
     const id = c.campaign_id;
     const evidence = c.evidence_ids.map((x) => this.detections.get(x)).filter(Boolean) as BDetection[];
     const snap = this.snapshots.get(id)?.snap;
-    const exposed = snap ? snap.exposures.filter((x) => x.status === 'exposed').map((x) => x.account_id) : [];
+    const exposed = this.exposedIds(id);
     const incident = snap ? snap.exposures.filter((x) => x.status === 'incident').map((x) => x.account_id) : [];
     const accountIds = [...new Set([...evidence.map((x) => x.account_id), ...incident])].sort();
     return {
@@ -591,9 +618,9 @@ export class RunProjection {
       transactionsAnalyzed: this.txs.length,
       anomaliesDetected: this.detections.size,
       campaignsSuspected: this.campaigns.size,
-      exposedAccounts: exposures.filter((x) => x.status === 'exposed').length,
+      exposedAccounts: this.indicators?.exposed_accounts ?? exposures.filter((x) => x.status === 'exposed').length,
       activeProtections: protections.filter((p) => p.status === 'active').length,
-      heldTransactions: this.txs.filter((t) => t.outcome.result === 'suspended').length,
+      heldTransactions: blocked.length,
       prevented: sim(blocked.reduce((s, t) => s + t.outcome.evidence.amount_minor, 0)),
       // Les étiquettes légitime/frauduleux restent dans l'évaluateur du backend : non disponible ici.
       legitSuccessRate: null,
@@ -782,7 +809,8 @@ export class RunProjection {
       status: this.failed ? 'offline' : this.degraded && running ? 'degraded' : running ? 'active' : 'idle',
       phase: running ? last?.phase ?? 'observe' : 'idle',
       mode: 'auto',
-      modelAvailable: this.mode === 'llm' && !this.degraded,
+      modelAvailable: this.engine() === 'model',
+      engine: this.engine(),
       currentCampaignId: cid,
       objective: cid
         ? running
@@ -847,7 +875,6 @@ export class RunProjection {
     const r = this.reports.get(id);
     if (!r) return null;
     const c = this.campaigns.get(id);
-    const snap = this.snapshots.get(id)?.snap;
     const plan = r.facts.plan;
     const denied = r.facts.decisions.filter((d) => d.status === 'denied').length;
     const blocked = r.facts.outcomes.filter((o) => o.result !== 'completed');
@@ -866,7 +893,7 @@ export class RunProjection {
       description: [...r.hypotheses, ...r.risks.map((x) => `Risque : ${x}`)].join(' '),
       timeline: c ? this.campaignTimeline(c) : [],
       affectedAccountIds: r.facts.accounts,
-      exposedAccountIds: snap ? snap.exposures.filter((x) => x.status === 'exposed').map((x) => x.account_id) : [],
+      exposedAccountIds: this.exposedIds(r.campaign_id),
       evidence: this.campaignSignals(id),
       amounts: { atRisk: sim(atRisk), prevented: sim(blocked.reduce((s, o) => s + o.evidence.amount_minor, 0)) },
       decisions: [...r.facts.decisions.map((d) => this.toDecision(d)), ...r.facts.approvals.map((a) => this.approvalDecision(a))],

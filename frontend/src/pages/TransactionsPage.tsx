@@ -26,7 +26,7 @@ const columns: Column<Transaction>[] = [
   { key: 'acc', header: 'Compte', render: (t) => <Mono className="text-ink-muted">{t.accountId}</Mono> },
   { key: 'time', header: 'Date et heure', render: (t) => <Mono className="text-ink-muted">{formatTime(t.timestamp)}</Mono>, hideBelow: 'md' },
   { key: 'amount', header: 'Montant', render: (t) => <Mono>{formatMoney(t.amount)}</Mono>, className: 'text-right' },
-  { key: 'channel', header: 'Canal', render: (t) => <span className="text-ink-muted">{t.channel ? channelLabel[t.channel] : '—'}</span>, hideBelow: 'xl' },
+  { key: 'channel', header: 'Canal', render: (t) => <span className="text-ink-muted">{t.channel ? channelLabel[t.channel] : 'Non transmis'}</span>, hideBelow: 'xl' },
   { key: 'benef', header: 'Bénéficiaire', render: (t) => <Mono className="text-ink-muted">{t.beneficiaryId}</Mono>, hideBelow: 'lg' },
   { key: 'score', header: "Score d'anomalie", render: (t) => <ScoreBar value={t.anomalyScore} label={`Score d'anomalie ${t.id}`} />, hideBelow: 'sm' },
   { key: 'risk', header: 'Risque', render: (t) => <RiskBadge level={t.riskLevel} /> },

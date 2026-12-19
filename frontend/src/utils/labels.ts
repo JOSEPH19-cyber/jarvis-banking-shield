@@ -3,6 +3,7 @@ import type {
   AgentStatus,
   CampaignStatus,
   Channel,
+  DecisionEngine,
   ConnectionState,
   DecisionStatus,
   EvidenceKind,
@@ -90,6 +91,16 @@ export const agentStatusLabel: Record<AgentStatus, string> = {
   degraded: 'Mode dégradé',
   offline: 'Hors ligne',
 };
+
+/**
+ * État du moteur de décision, identique sur toutes les pages.
+ * Le secours déterministe choisi n'est pas une panne : il est présenté en ton neutre.
+ */
+export function modelStatus(engine: DecisionEngine | undefined, available: boolean) {
+  if (engine === 'deterministic') return { label: 'Secours déterministe (sans modèle IA)', badge: 'Non utilisé', tone: 'neutral' as const, warning: false };
+  if (engine === 'degraded' || !available) return { label: 'Modèle IA indisponible — contrôle humain renforcé', badge: 'Indisponible', tone: 'watch' as const, warning: true };
+  return { label: 'Modèle IA disponible', badge: 'Disponible', tone: 'ok' as const, warning: false };
+}
 
 export const decisionStatusLabel: Record<DecisionStatus, string> = {
   proposed: 'Proposée',

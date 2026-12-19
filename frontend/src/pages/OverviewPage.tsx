@@ -35,7 +35,7 @@ import { ThreatGraph } from '@/components/graph/ThreatGraph';
 import { ALL_RELATIONS } from '@/features/shield/useGraphFilters';
 import { GraphLegend } from '@/features/shield/GraphLegend';
 import { formatMoney, formatNumber, formatPercent, formatTime } from '@/utils/format';
-import { agentStatusLabel } from '@/utils/labels';
+import { agentStatusLabel, modelStatus } from '@/utils/labels';
 
 const allRelations = new Set(ALL_RELATIONS);
 
@@ -71,11 +71,18 @@ export default function OverviewPage() {
         <div className="mb-5 flex flex-wrap items-center gap-4 rounded-xl border border-jarvis/30 bg-jarvis-soft p-4">
           <Radar className="h-6 w-6 shrink-0 text-jarvis" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">Simulation prête — {formatNumber(sim?.accountsCount)} comptes synthétiques générés</p>
+            {DATA_MODE === 'api' ? (
+              <p className="text-sm font-semibold text-ink">
+                Aucun rejeu en cours — {formatNumber(sim?.accountsCount)} comptes seront simulés au démarrage (graine {sim?.seed ?? '—'},{' '}
+                {sim?.agentMode === 'llm' ? 'fournisseur LLM' : 'mode déterministe'})
+              </p>
+            ) : (
+              <p className="text-sm font-semibold text-ink">Simulation prête — {formatNumber(sim?.accountsCount)} comptes synthétiques générés</p>
+            )}
             <p className="text-xs text-ink-muted">Démarrez la simulation pour observer le flux transactionnel, puis l'apparition de la campagne de fraude.</p>
           </div>
           <Link to="/demo" className="text-sm font-medium text-jarvis hover:underline">
-            Choisir un scénario <ArrowRight className="inline h-4 w-4" aria-hidden />
+            {DATA_MODE === 'api' ? 'Configurer le rejeu' : 'Choisir un scénario'} <ArrowRight className="inline h-4 w-4" aria-hidden />
           </Link>
         </div>
       )}
@@ -100,14 +107,17 @@ export default function OverviewPage() {
           <StatCard loading={loading} label="Protections actives" value={formatNumber(d?.activeProtections)} icon={<ShieldCheck className="h-4 w-4" />} tone="jarvis" />
           <StatCard loading={loading} label="Transactions suspendues" value={formatNumber(d?.heldTransactions)} icon={<Ban className="h-4 w-4" />} tone="jarvis" hint="Suspendues ou bloquées par auth." />
           <StatCard loading={loading} label="Montant frauduleux évité" value={formatMoney(d?.prevented, { compact: true })} icon={<CircleDollarSign className="h-4 w-4" />} tone="ok" hint="Montant simulé" />
-          <StatCard loading={loading} label="Transactions légitimes réussies" value={formatPercent(d?.legitSuccessRate)} icon={<CheckCircle2 className="h-4 w-4" />} tone="ok" />
+          {/* Le backend ne fournit pas ce taux (étiquettes réservées à son évaluateur) : carte masquée en mode API. */}
+          {DATA_MODE !== 'api' && (
+            <StatCard loading={loading} label="Transactions légitimes réussies" value={formatPercent(d?.legitSuccessRate)} icon={<CheckCircle2 className="h-4 w-4" />} tone="ok" />
+          )}
           <StatCard
             loading={system.isPending}
             label="État de JARVIS"
             value={<span className="font-sans text-xl">{agentStatusLabel[system.data?.agent.status ?? 'idle']}</span>}
             icon={<Radar className="h-4 w-4" />}
             tone={system.data?.agent.status === 'degraded' ? 'watch' : 'jarvis'}
-            hint={system.data?.model.available === false ? 'Modèle IA indisponible' : 'Modèle IA disponible'}
+            hint={system.data ? modelStatus(system.data.model.engine, system.data.model.available).label : undefined}
           />
         </div>
       )}
@@ -219,10 +229,12 @@ export default function OverviewPage() {
                     </span>
                   </li>
                 ))}
-                <li className="mt-3 flex items-center justify-between border-t border-panel-line pt-3 text-sm">
-                  <span className="text-ink-muted">Opérations légitimes réussies</span>
-                  <span className="font-mono text-ok">{formatPercent(d?.legitSuccessRate)}</span>
-                </li>
+                {DATA_MODE !== 'api' && (
+                  <li className="mt-3 flex items-center justify-between border-t border-panel-line pt-3 text-sm">
+                    <span className="text-ink-muted">Opérations légitimes réussies</span>
+                    <span className="font-mono text-ok">{formatPercent(d?.legitSuccessRate)}</span>
+                  </li>
+                )}
               </ul>
             )}
           </QueryView>

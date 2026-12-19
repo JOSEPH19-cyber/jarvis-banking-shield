@@ -20,7 +20,7 @@ import { ActivityLog, activityKindLabel } from '@/components/jarvis/ActivityLog'
 import { SimulationControls } from '@/components/jarvis/SimulationControls';
 import { DecisionCard } from '@/features/agent/DecisionCard';
 import type { AgentActivityKind, Decision } from '@/types';
-import { agentStatusLabel, phaseLabel } from '@/utils/labels';
+import { agentStatusLabel, modelStatus, phaseLabel } from '@/utils/labels';
 import { formatTime } from '@/utils/format';
 
 type DecisionTab = 'pending' | 'authorized' | 'refused' | 'executed';
@@ -87,7 +87,10 @@ export default function CommandCenterPage() {
                 <Badge tone="neutral">Phase : {phaseLabel[ag.phase]}</Badge>
                 <Badge tone={ag.mode === 'auto' ? 'primary' : 'watch'}>{ag.mode === 'auto' ? 'Automatique' : 'Manuel'}</Badge>
               </div>
-              {!ag.modelAvailable && <p className="mt-2 text-xs text-watch">Modèle IA indisponible — contrôle humain renforcé.</p>}
+              {(() => {
+                const m = modelStatus(ag.engine, ag.modelAvailable);
+                return <p className={`mt-2 text-xs ${m.warning ? 'text-watch' : 'text-ink-muted'}`}>{m.label}</p>;
+              })()}
             </InfoTile>
             <InfoTile icon={<Target className="h-4 w-4" />} label="Campagne en cours d'analyse">
               {ag.currentCampaignId ? (

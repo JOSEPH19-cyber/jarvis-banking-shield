@@ -15,7 +15,7 @@ import { ConnectionDot, DefinitionList, MockNotice, Mono } from '@/components/co
 import { Badge, RiskBadge } from '@/components/common/Badge';
 import { DataTable, type Column } from '@/components/tables/DataTable';
 import type { SecurityPolicy } from '@/types';
-import { agentStatusLabel, connectionLabel, protectionLabel, scenarioLabel, simulationStatusLabel } from '@/utils/labels';
+import { agentStatusLabel, connectionLabel, modelStatus, protectionLabel, scenarioLabel, simulationStatusLabel } from '@/utils/labels';
 
 const policyColumns: Column<SecurityPolicy>[] = [
   { key: 'id', header: 'Politique', render: (p) => <Mono>{p.id}</Mono> },
@@ -44,7 +44,7 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    const t = setInterval(() => setStreamStats({ received: stream.received, duplicates: stream.duplicates, reconnections: stream.reconnections, lastSeq: stream.lastSeq }), 1000);
+    const t = setInterval(() => setStreamStats({ received: stream.received, duplicates: stream.duplicates, reconnections: stream.reconnections, lastSeq: Math.floor(stream.lastSeq) }), 1000);
     return () => clearInterval(t);
   }, [stream]);
 
@@ -118,7 +118,13 @@ export default function SettingsPage() {
                   items={[
                     { label: 'Agent JARVIS', value: <Badge tone={s.agent.status === 'active' ? 'jarvis' : s.agent.status === 'degraded' ? 'watch' : 'neutral'} dot>{agentStatusLabel[s.agent.status]}</Badge> },
                     { label: 'Modèle', value: s.model.name },
-                    { label: 'Disponibilité', value: <Badge tone={s.model.available ? 'ok' : 'critical'}>{s.model.available ? 'Disponible' : 'Indisponible'}</Badge> },
+                    {
+                      label: 'Disponibilité',
+                      value: (() => {
+                        const m = modelStatus(s.model.engine, s.model.available);
+                        return <Badge tone={m.tone}>{m.badge}</Badge>;
+                      })(),
+                    },
                     { label: 'Latence', value: <Mono>{s.model.latencyMs != null ? `${s.model.latencyMs} ms` : '—'}</Mono> },
                   ]}
                 />
