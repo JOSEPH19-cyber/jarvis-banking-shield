@@ -1,16 +1,78 @@
 /**
- * Implémentation HTTP vers le backend FastAPI.
- * Routes démontrées (phase 1) : POST /scenarios, GET /scenarios/{id}/stream?after=.
- * Les autres routes suivent le contrat PROPOSÉ (section 21 du CDC) et devront être
- * confirmées dans http://127.0.0.1:8000/docs. Une route absente produit un état
- * d'erreur explicite dans l'interface, jamais de données inventées.
+ * Implémentation HTTP vers le backend FastAPI (dossier backend/, contrat API_CONTRACT.md).
+ *
+ * Le backend organise la démonstration autour d'un rejeu JARVIS :
+ *   - POST /agent/runs démarre un rejeu (un seul à la fois, 409 sinon) ;
+ *   - GET /agent/runs/{id} donne son état ; POST /agent/runs/{id}/stop l'arrête ;
+ *   - GET /agent/runs/{id}/stream diffuse son journal complet (SSE, curseur `after`).
+ * Le « scénario » de l'interface correspond donc à un rejeu JARVIS. Toutes les vues
+ * (tableau de bord, transactions, comptes, graphe, décisions, rapports…) sont
+ * projetées à partir de ce journal par RunProjection, sans données inventées.
  */
-import type { SimulationState, StreamEvent, StreamEventType, SystemStatus } from '@/types';
+import type { CreateScenarioInput, EvaluationMetrics, SecurityPolicy, SimulationState, StreamEvent, SystemStatus } from '@/types';
 import { API_BASE_URL } from './config';
 import { ApiError } from './errors';
 import type { JarvisService } from './service';
+import { KIND_TO_STREAM, RunProjection } from './backend/projection';
+import type { BAgentEvent, BApproval, BRunMode, BRunState, BTool } from './backend/types';
 
-const SCENARIO_KEY = 'jarvis.api.scenarioId';
+const RUN_KEY = 'jarvis.api.runId';
+const CONFIG_KEY = 'jarvis.api.runConfig';
+const SOC_TOKEN_KEY = 'jarvis.api.socToken';
+
+/** Identifiant affiché tant qu'aucun rejeu n'a été démarré sur le backend. */
+export const DRAFT_RUN_ID = 'rejeu-a-demarrer';
+
+export interface RunConfig {
+  seed: number;
+  /** 30 à 3 000 comptes (contrainte du backend). */
+  accounts: number;
+  mode: BRunMode;
+}
+
+const DEFAULT_CONFIG: RunConfig = { seed: 42, accounts: 1000, mode: 'fallback' };
+
+// ───────────── Stockage local ─────────────
+
+function read(storage: Storage, key: string): string | null {
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(storage: Storage, key: string, value: string | null) {
+  try {
+    if (value == null) storage.removeItem(key);
+    else storage.setItem(key, value);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+export function getRunConfig(): RunConfig {
+  try {
+    const raw = read(localStorage, CONFIG_KEY);
+    return raw ? { ...DEFAULT_CONFIG, ...(JSON.parse(raw) as Partial<RunConfig>) } : DEFAULT_CONFIG;
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+/** Secret SOC local : conservé pour la session de l'onglet uniquement, jamais dans un fichier. */
+export function getSocToken(): string | null {
+  return read(sessionStorage, SOC_TOKEN_KEY);
+}
+
+export function setSocToken(token: string | null) {
+  write(sessionStorage, SOC_TOKEN_KEY, token && token.trim() ? token.trim() : null);
+}
+
+const storedRunId = () => read(localStorage, RUN_KEY);
+const setStoredRunId = (id: string | null) => write(localStorage, RUN_KEY, id);
+
+// ───────────── HTTP ─────────────
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -20,138 +82,277 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     });
   } catch {
-    throw new ApiError(`Backend injoignable (${API_BASE_URL}). Vérifiez que FastAPI est démarré.`, null, 'network');
+    throw new ApiError(`Backend injoignable (${API_BASE_URL}). Vérifiez qu'Uvicorn est démarré et que l'origine du frontend est autorisée (JARVIS_CORS_ORIGINS).`, null, 'network');
   }
-  if (res.status === 404) throw new ApiError(`Route non disponible côté backend : ${path}`, 404, 'not_implemented');
-  if (!res.ok) throw new ApiError(`Erreur backend ${res.status} sur ${path}`, res.status, 'http');
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      detail = typeof body.detail === 'string' ? body.detail : Array.isArray(body.detail) ? 'Entrée invalide' : '';
+    } catch {
+      /* corps non JSON */
+    }
+    const message = detail ? `${detail} (${res.status})` : `Erreur backend ${res.status} sur ${path}`;
+    throw new ApiError(message, res.status, res.status === 404 ? 'not_found' : 'http');
+  }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
-const qs = (params: object) => {
-  const sp = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== '' && v !== null) sp.set(k, String(v));
-  });
-  const s = sp.toString();
-  return s ? `?${s}` : '';
-};
+const unsupported = (what: string) => new ApiError(`${what} : non proposé par le backend JARVIS.`, null, 'not_implemented');
 
-function storedScenario(): string | null {
-  try {
-    return localStorage.getItem(SCENARIO_KEY);
-  } catch {
-    return null;
-  }
+// ───────────── Projection du rejeu courant ─────────────
+
+let projection: RunProjection | null = null;
+let lastRunState: BRunState | null = null;
+
+function projectionFor(id: string): RunProjection {
+  if (projection?.runId === id) return projection;
+  // Requête pour un autre rejeu que celui suivi : vue vide, le flux la remplira.
+  return new RunProjection(id);
 }
 
-const EVENT_TYPES: StreamEventType[] = [
-  'transaction', 'anomaly', 'campaign', 'graph', 'exposure', 'protection', 'decision',
-  'agent', 'alert', 'notification', 'report', 'simulation', 'end',
+function ensureProjection(id: string): RunProjection {
+  if (projection?.runId !== id) projection = new RunProjection(id);
+  return projection;
+}
+
+const notFound = (what: string) => new ApiError(`${what} introuvable dans le rejeu courant.`, 404, 'not_found');
+
+function toSimulation(state: BRunState | null, cfg: RunConfig): SimulationState {
+  const p = state ? projectionFor(state.id) : null;
+  const finished = !!state && state.status !== 'running';
+  const tick = p?.elapsedSeconds() ?? 0;
+  return {
+    scenarioId: state?.id ?? DRAFT_RUN_ID,
+    scenarioType: null,
+    agentMode: state?.mode ?? cfg.mode,
+    status: !state ? 'idle' : state.status === 'running' ? 'running' : 'finished',
+    speed: 1,
+    tick,
+    totalTicks: finished ? Math.max(tick, 1) : 0,
+    lastSeq: p?.lastSeq ?? 0,
+    stageIndex: p ? (finished && p.stageIndex >= 5 ? 6 : p.stageIndex) : 0,
+    accountsCount: cfg.accounts,
+    txPerTick: 0,
+    seed: cfg.seed,
+  };
+}
+
+/** Politiques appliquées par le moteur déterministe du backend (backend/ARCHITECTURE.md, phases 3 et 4). */
+const BACKEND_POLICIES: SecurityPolicy[] = [
+  { id: 'monitor', name: 'Surveillance renforcée', description: 'Exposition modérée (indice ≥ 0,23). Expire après 45 minutes.', riskLevel: 'moderate', measure: 'enhanced_monitoring', allowed: true, requiresHuman: false, maxDurationMin: 45 },
+  { id: 'challenge', name: 'Authentification supplémentaire', description: 'Exposition élevée (indice ≥ 0,58 avec deux familles de signaux). Retirée après une vérification réussie.', riskLevel: 'high', measure: 'step_up_auth', allowed: true, requiresHuman: false, maxDurationMin: 90 },
+  { id: 'suspend', name: 'Suspension ciblée de transaction', description: 'Transaction courante avec anomalie ≥ 0,995, campagne active et preuve indépendante. Suspension automatique interdite dans le rejeu JARVIS : approbation SOC requise.', riskLevel: 'critical', measure: 'transaction_hold', allowed: true, requiresHuman: true, maxDurationMin: null },
+  { id: 'account', name: 'Restriction durable de compte', description: "Hors périmètre du prototype : aucune interface d'approbation durable.", riskLevel: 'critical', measure: 'account_suspension', allowed: false, requiresHuman: true, maxDurationMin: null },
 ];
 
-/** Adapte un message SSE brut au format StreamEvent (à ajuster au schéma réel du backend). */
-function normalize(msg: MessageEvent, fallbackType: string): StreamEvent | null {
-  let data: Record<string, unknown> = {};
+async function fetchRun(id: string): Promise<BRunState | null> {
   try {
-    data = msg.data ? JSON.parse(msg.data) : {};
-  } catch {
-    return null;
+    const s = await http<BRunState>(`/agent/runs/${id}`);
+    lastRunState = s;
+    return s;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      setStoredRunId(null);
+      lastRunState = null;
+      return null;
+    }
+    throw e;
   }
-  const seq = Number(data.seq ?? data.sequence ?? msg.lastEventId);
-  if (!Number.isFinite(seq)) return null;
-  const type = (data.type as StreamEventType) ?? (fallbackType === 'message' ? 'transaction' : (fallbackType as StreamEventType));
-  return { seq, type, at: String(data.at ?? data.timestamp ?? new Date().toISOString()), payload: data.payload ?? data };
 }
 
 export const httpService: JarvisService = {
   origin: 'api',
+
   async getSimulation() {
-    const id = storedScenario();
-    const idle: SimulationState = {
-      scenarioId: id, scenarioType: null, status: 'idle', speed: 1, tick: 0, totalTicks: 0,
-      lastSeq: 0, stageIndex: 0, accountsCount: 0, txPerTick: 0, seed: 0,
+    const cfg = getRunConfig();
+    const id = storedRunId();
+    return toSimulation(id ? await fetchRun(id) : null, cfg);
+  },
+
+  /** Prépare la configuration du prochain rejeu ; le rejeu démarre avec la commande « Démarrer ». */
+  async createScenario(input: CreateScenarioInput) {
+    const id = storedRunId();
+    if (id && (await fetchRun(id))?.status === 'running') {
+      throw new ApiError('Un rejeu JARVIS est en cours : arrêtez-le avant d’en préparer un autre.', 409, 'http');
+    }
+    const cfg: RunConfig = {
+      seed: Math.max(0, Math.round(input.seed || 0)),
+      accounts: Math.max(30, Math.min(3000, Math.round(input.accounts || DEFAULT_CONFIG.accounts))),
+      mode: input.agentMode ?? 'fallback',
     };
-    if (!id) return { ...idle, scenarioId: null };
-    try {
-      return await http<SimulationState>(`/scenarios/${id}`);
-    } catch (e) {
-      if (e instanceof ApiError && e.kind === 'not_implemented') return idle;
-      throw e;
+    write(localStorage, CONFIG_KEY, JSON.stringify(cfg));
+    setStoredRunId(null);
+    projection = null;
+    lastRunState = null;
+    return toSimulation(null, cfg);
+  },
+
+  async control(id, action) {
+    const cfg = getRunConfig();
+    switch (action.action) {
+      case 'start': {
+        const token = getSocToken();
+        const state = await http<BRunState>('/agent/runs', {
+          method: 'POST',
+          body: JSON.stringify({ seed: cfg.seed, accounts: cfg.accounts, mode: cfg.mode, ...(token ? { human_review: true } : {}) }),
+        });
+        setStoredRunId(state.id);
+        lastRunState = state;
+        ensureProjection(state.id);
+        return toSimulation(state, cfg);
+      }
+      case 'stop': {
+        if (id === DRAFT_RUN_ID) return toSimulation(null, cfg);
+        const state = await http<BRunState>(`/agent/runs/${id}/stop`, { method: 'POST' });
+        lastRunState = state;
+        return toSimulation(state, cfg);
+      }
+      case 'reset': {
+        if (id !== DRAFT_RUN_ID && lastRunState?.status === 'running') {
+          await http<BRunState>(`/agent/runs/${id}/stop`, { method: 'POST' });
+        }
+        setStoredRunId(null);
+        projection = null;
+        lastRunState = null;
+        return toSimulation(null, cfg);
+      }
+      case 'pause':
+      case 'resume':
+        throw unsupported('La pause d’un rejeu');
+      case 'speed':
+        throw unsupported('Le réglage de la vitesse');
     }
   },
-  async createScenario(input) {
-    const created = await http<Partial<SimulationState> & { id?: string; scenario_id?: string }>('/scenarios', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    const id = String(created.scenarioId ?? created.id ?? created.scenario_id ?? '');
-    try {
-      localStorage.setItem(SCENARIO_KEY, id);
-    } catch {
-      /* ignore */
-    }
-    return {
-      scenarioId: id, scenarioType: input.type, status: 'idle', speed: 1, tick: 0, totalTicks: 0,
-      lastSeq: 0, stageIndex: 0, accountsCount: input.accounts, txPerTick: input.txPerTick, seed: input.seed,
-      ...created,
-    } as SimulationState;
+
+  getDashboard: async (id) => projectionFor(id).getDashboard(),
+  listTransactions: async (id, q) => projectionFor(id).listTransactions(q),
+  async getTransaction(id, txId) {
+    const t = projectionFor(id).getTransaction(txId);
+    if (!t) throw notFound(`Transaction ${txId}`);
+    return t;
   },
-  control: (id, action) => http(`/scenarios/${id}/controls`, { method: 'POST', body: JSON.stringify(action) }),
-  getDashboard: (id) => http(`/scenarios/${id}/dashboard`),
-  listTransactions: (id, q) =>
-    http(`/scenarios/${id}/transactions${qs({ search: q.search, account_id: q.accountId, risk: q.risk, status: q.status, currency: q.currency, min_amount: q.minAmountMinor, max_amount: q.maxAmountMinor, page: q.page, page_size: q.pageSize })}`),
-  getTransaction: (id, txId) => http(`/scenarios/${id}/transactions/${txId}`),
-  listAccounts: (id, q) =>
-    http(`/scenarios/${id}/accounts${qs({ search: q.search, risk: q.risk, protected: q.protectedOnly || undefined, exposed: q.exposedOnly || undefined, page: q.page, page_size: q.pageSize })}`),
-  getAccount: (id, accId) => http(`/scenarios/${id}/accounts/${accId}`),
-  listAnomalies: (id) => http(`/scenarios/${id}/anomalies`),
-  listCampaigns: (id) => http(`/scenarios/${id}/campaigns`),
-  getCampaign: (id, cId) => http(`/scenarios/${id}/campaigns/${cId}`),
-  getGraph: (id, cId) => http(`/scenarios/${id}/graph${qs({ campaign_id: cId })}`),
-  listExposures: (id) => http(`/scenarios/${id}/exposures`),
-  listProtections: (id) => http(`/scenarios/${id}/protections`),
-  getAgentState: (id) => http(`/scenarios/${id}/agent`),
-  listAgentActivity: (id) => http(`/scenarios/${id}/agent/activity`),
-  listAlerts: (id) => http(`/scenarios/${id}/alerts`),
-  listNotifications: (id) => http(`/scenarios/${id}/notifications`),
-  listReports: (id) => http(`/scenarios/${id}/reports`),
-  getReport: (id, rId) => http(`/scenarios/${id}/reports/${rId}`),
-  getMetrics: (id) => http(`/scenarios/${id}/metrics`),
+  listAccounts: async (id, q) => projectionFor(id).listAccounts(q),
+  async getAccount(id, accId) {
+    const a = projectionFor(id).getAccount(accId);
+    if (!a) throw notFound(`Compte ${accId}`);
+    return a;
+  },
+  listAnomalies: async (id) => projectionFor(id).listAnomalies(),
+  listCampaigns: async (id) => projectionFor(id).listCampaigns(),
+  async getCampaign(id, cId) {
+    const c = projectionFor(id).getCampaign(cId);
+    if (!c) throw notFound(`Campagne ${cId}`);
+    return c;
+  },
+  async getGraph(id, cId) {
+    const g = projectionFor(id).getGraph(cId);
+    if (!g) throw notFound(`Sous-graphe de la campagne ${cId}`);
+    return g;
+  },
+  listExposures: async (id) => projectionFor(id).listExposures(),
+  listProtections: async (id) => projectionFor(id).listProtections(),
+  getAgentState: async (id) => projectionFor(id).getAgentState(lastRunState?.id === id ? lastRunState.status : null),
+  listAgentActivity: async (id) => projectionFor(id).listAgentActivity(),
+  listAlerts: async (id) => projectionFor(id).listAlerts(),
+  listNotifications: async (id) => projectionFor(id).listNotifications(),
+  listReports: async (id) => projectionFor(id).listReports(),
+  async getReport(id, rId) {
+    const r = projectionFor(id).getReport(rId);
+    if (!r) throw notFound(`Rapport ${rId}`);
+    return r;
+  },
+
+  /** L'évaluation A/B/C du backend s'exécute hors API (python -m jarvis.evaluate_agent). */
+  getMetrics: async (): Promise<EvaluationMetrics> => ({ available: false, scenario: null, reactive: null, proactive: null, lossSeries: [] }),
+
   async getSystemStatus() {
     let reachable = false;
-    let version: string | null = null;
+    let latencyMs: number | null = null;
+    let tools: BTool[] = [];
+    const t0 = performance.now();
     try {
-      const h = await http<{ status?: string; version?: string }>('/health');
+      await http<{ status: string }>('/health');
       reachable = true;
-      version = h?.version ?? null;
+      latencyMs = Math.round(performance.now() - t0);
+      tools = await http<BTool[]>('/agent/tools');
     } catch {
-      reachable = false;
+      /* état affiché comme indisponible */
     }
+    const run = lastRunState;
+    const p = run ? projectionFor(run.id) : null;
+    const running = run?.status === 'running';
     const status: SystemStatus = {
-      agent: { status: reachable ? 'active' : 'offline', phase: 'idle' },
+      agent: { status: !reachable || p?.failed ? 'offline' : p?.degraded && running ? 'degraded' : running ? 'active' : 'idle', phase: running ? p?.listAgentActivity(1)[0]?.phase ?? 'observe' : 'idle' },
       mode: 'auto',
-      model: { name: 'Non communiqué par le backend', available: reachable, latencyMs: null },
-      services: [{ id: 'backend', name: 'Backend FastAPI', status: reachable ? 'operational' : 'down', latencyMs: null }],
-      policies: [],
-      backend: { baseUrl: API_BASE_URL, reachable, version },
+      model: {
+        name: (run?.mode ?? getRunConfig().mode) === 'llm' ? 'Fournisseur LLM (configuré côté backend)' : 'Secours déterministe (mode fallback)',
+        available: reachable && !p?.degraded,
+        latencyMs: null,
+      },
+      services: [
+        { id: 'backend', name: 'API FastAPI JARVIS', status: reachable ? 'operational' : 'down', latencyMs },
+        { id: 'tools', name: `Catalogue d'outils de l'agent (${tools.length})`, status: reachable && tools.length ? 'operational' : reachable ? 'degraded' : 'down', latencyMs: null },
+        { id: 'soc', name: 'Contrôle SOC (secret local)', status: getSocToken() ? 'operational' : 'degraded', latencyMs: null },
+      ],
+      policies: BACKEND_POLICIES,
+      backend: { baseUrl: API_BASE_URL, reachable, version: null },
     };
     return status;
   },
-  resolveDecision: (id, dId, approve) =>
-    http(`/scenarios/${id}/decisions/${dId}`, { method: 'POST', body: JSON.stringify({ approve }) }),
-  acknowledgeAlert: (id, aId) => http(`/scenarios/${id}/alerts/${aId}/ack`, { method: 'POST' }),
-  setMode: (id, mode) => http(`/scenarios/${id}/controls`, { method: 'POST', body: JSON.stringify({ action: 'mode', mode }) }),
+
+  async resolveDecision(id, approvalId, approve) {
+    const token = getSocToken();
+    if (!token) throw new ApiError('Secret SOC requis : renseignez-le dans Paramètres → Contrôle SOC.', 401, 'http');
+    let approval: BApproval;
+    try {
+      approval = await http<BApproval>(`/agent/runs/${id}/approvals/${approvalId}/${approve ? 'approve' : 'refuse'}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) throw new ApiError('Secret SOC refusé par le backend.', 401, 'http');
+      if (e instanceof ApiError && e.status === 409) throw new ApiError('Demande expirée ou déjà arbitrée.', 409, 'http');
+      if (e instanceof ApiError && e.status === 503) throw new ApiError('Secret SOC non configuré côté backend (JARVIS_SOC_TOKEN).', 503, 'http');
+      throw e;
+    }
+    return projectionFor(id).upsertApproval(approval);
+  },
+
+  async acknowledgeAlert(id, alertId) {
+    projectionFor(id).acknowledge(alertId);
+  },
+
+  async setMode() {
+    throw unsupported('Le mode manuel (le contrôle humain passe par l’approbation SOC)');
+  },
+
   openStream(id, after, h) {
-    const es = new EventSource(`${API_BASE_URL}/scenarios/${id}/stream${qs({ after })}`);
+    if (id === DRAFT_RUN_ID) {
+      const t = setTimeout(() => h.onOpen(), 0);
+      return () => clearTimeout(t);
+    }
+    const p = ensureProjection(id);
+    const es = new EventSource(`${API_BASE_URL}/agent/runs/${id}/stream?after=${Math.max(0, Math.floor(after))}`);
     es.onopen = () => h.onOpen();
-    const handler = (type: string) => (msg: MessageEvent) => {
-      const e = normalize(msg, type);
-      if (e) h.onEvent(e);
-    };
-    es.onmessage = handler('message');
-    EVENT_TYPES.forEach((t) => es.addEventListener(t, handler(t) as EventListener));
-    // On ferme et on laisse le gestionnaire de flux rouvrir avec ?after=<dernière séquence>
+    es.addEventListener('agent', (msg) => {
+      let ev: BAgentEvent;
+      try {
+        ev = JSON.parse((msg as MessageEvent).data) as BAgentEvent;
+      } catch {
+        return;
+      }
+      p.apply(ev);
+      const out: StreamEvent = { seq: ev.sequence, type: KIND_TO_STREAM[ev.kind] ?? 'agent', at: new Date().toISOString(), payload: ev };
+      h.onEvent(out);
+    });
+    es.addEventListener('complete', () => {
+      p.markComplete();
+      es.close();
+      h.onEvent({ seq: p.lastSeq + 0.5, type: 'end', at: new Date().toISOString() });
+    });
+    // Le gestionnaire de flux rouvre avec ?after=<dernière séquence> après une coupure.
     es.onerror = () => {
       es.close();
       h.onError();

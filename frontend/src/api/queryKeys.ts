@@ -25,17 +25,17 @@ export const qk = {
 
 /** Familles de requêtes à rafraîchir selon le type d'événement reçu sur le flux. */
 export const invalidationMap: Record<StreamEventType, string[]> = {
-  transaction: ['transactions', 'transaction', 'dashboard', 'account', 'accounts'],
-  anomaly: ['anomalies', 'dashboard', 'accounts', 'account'],
-  campaign: ['campaigns', 'campaign', 'dashboard', 'agent'],
+  transaction: ['transactions', 'transaction', 'dashboard', 'account', 'accounts', 'simulation'],
+  anomaly: ['anomalies', 'dashboard', 'accounts', 'account', 'activity', 'transactions', 'transaction'],
+  campaign: ['campaigns', 'campaign', 'dashboard', 'agent', 'activity', 'alerts'],
   graph: ['graph', 'campaign'],
-  exposure: ['exposures', 'accounts', 'account', 'dashboard', 'graph'],
-  protection: ['protections', 'accounts', 'account', 'dashboard', 'graph'],
-  decision: ['agent', 'transactions', 'transaction', 'protections', 'campaign'],
-  agent: ['agent', 'activity', 'system'],
+  exposure: ['exposures', 'accounts', 'account', 'dashboard', 'graph', 'campaign', 'campaigns', 'activity'],
+  protection: ['protections', 'accounts', 'account', 'dashboard', 'graph', 'agent', 'activity', 'campaign', 'transactions', 'transaction'],
+  decision: ['agent', 'activity', 'transactions', 'transaction', 'protections', 'campaign'],
+  agent: ['agent', 'activity', 'system', 'alerts'],
   alert: ['alerts', 'dashboard'],
-  notification: ['notifications'],
-  report: ['reports', 'report', 'campaign', 'campaigns'],
-  simulation: ['simulation', 'dashboard', 'agent', 'metrics', 'system'],
-  end: ['simulation', 'metrics', 'dashboard'],
+  notification: ['notifications', 'activity', 'account', 'campaign'],
+  report: ['reports', 'report', 'campaign', 'campaigns', 'activity'],
+  simulation: ['simulation', 'dashboard', 'agent', 'metrics', 'system', 'activity'],
+  end: ['simulation', 'metrics', 'dashboard', 'agent', 'system', 'campaigns', 'campaign'],
 };

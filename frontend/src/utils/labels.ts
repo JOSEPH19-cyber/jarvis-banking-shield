@@ -48,6 +48,7 @@ export const protectionShort: Record<ProtectionKind, string> = {
 export const channelLabel: Record<Channel, string> = {
   mobile: 'Application mobile',
   web: 'Banque en ligne',
+  branch: 'Agence',
   atm: 'Distributeur',
   agency: 'Agence',
   mobile_money: 'Mobile money',
@@ -58,6 +59,7 @@ export const txStatusLabel: Record<TransactionStatus, string> = {
   approved: 'Exécutée',
   under_review: 'En examen',
   step_up_required: 'Auth. demandée',
+  step_up_passed: 'Auth. réussie',
   step_up_failed: 'Auth. échouée — bloquée',
   held: 'Suspendue',
   released: 'Libérée',

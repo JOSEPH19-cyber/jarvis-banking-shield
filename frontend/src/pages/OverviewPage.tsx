@@ -13,7 +13,7 @@ import {
   ArrowLeftRight,
   Server,
 } from 'lucide-react';
-import { api } from '@/api';
+import { api, DATA_MODE } from '@/api';
 import { qk } from '@/api/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 import { useScenarioQuery } from '@/hooks/useScenarioQuery';
@@ -113,7 +113,7 @@ export default function OverviewPage() {
       )}
 
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Card title="Activité transactionnelle" subtitle="Volume et anomalies par fenêtre de 5 s" className="xl:col-span-2">
+        <Card title="Activité transactionnelle" subtitle={DATA_MODE === 'api' ? 'Volume et anomalies par tranche de 6 h (horloge simulée du rejeu)' : 'Volume et anomalies par fenêtre de 5 s'} className="xl:col-span-2">
           <QueryView
             query={dash}
             isEmpty={(x) => x.series.length === 0}
@@ -123,7 +123,7 @@ export default function OverviewPage() {
               <TimeSeriesChart
                 data={x.series}
                 xKey="t"
-                xFormatter={(v) => formatTime(v)}
+                xFormatter={(v) => (DATA_MODE === 'api' ? new Date(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : formatTime(v))}
                 ariaLabel="Évolution du volume de transactions et des anomalies"
                 series={[
                   { key: 'volume', name: 'Transactions', color: chartColors.primary },

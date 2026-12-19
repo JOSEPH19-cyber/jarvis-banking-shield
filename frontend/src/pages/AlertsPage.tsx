@@ -24,7 +24,7 @@ const notifColumns: Column<ClientNotification>[] = [
   { key: 'time', header: 'Date', render: (n) => <Mono className="text-ink-muted">{formatTime(n.at)}</Mono> },
   { key: 'to', header: 'Destinataire synthétique', render: (n) => <Mono>{n.recipientId}</Mono> },
   { key: 'reason', header: 'Motif', render: (n) => <span className="text-ink">{n.reason}</span> },
-  { key: 'channel', header: 'Canal simulé', render: (n) => <span className="text-ink-muted">{channelName[n.channel]}</span>, hideBelow: 'sm' },
+  { key: 'channel', header: 'Canal simulé', render: (n) => <span className="text-ink-muted">{n.channel ? channelName[n.channel] : '—'}</span>, hideBelow: 'sm' },
   { key: 'content', header: 'Contenu', render: (n) => <p className="max-w-md whitespace-normal text-xs text-ink-muted">{n.content}</p>, hideBelow: 'lg' },
   {
     key: 'status',

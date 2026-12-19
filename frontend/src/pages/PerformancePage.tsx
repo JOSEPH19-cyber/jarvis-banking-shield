@@ -1,7 +1,7 @@
 import { Hourglass, TrendingDown, TrendingUp } from 'lucide-react';
 import { Line, LineChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Link } from 'react-router-dom';
-import { api } from '@/api';
+import { api, DATA_MODE } from '@/api';
 import { qk } from '@/api/queryKeys';
 import { useScenarioQuery } from '@/hooks/useScenarioQuery';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -49,6 +49,13 @@ export default function PerformancePage() {
         isEmpty={(m) => !m.available || !m.reactive || !m.proactive}
         empty={
           <Card>
+            {DATA_MODE === 'api' ? (
+              <EmptyState
+                icon={<Hourglass className="h-5 w-5" />}
+                title="Évaluation A/B/C hors API"
+                description="Le backend calcule la comparaison réactif / bouclier / JARVIS hors ligne, avec les étiquettes réservées à l'évaluateur : python -m jarvis.evaluate_agent (voir backend/TESTING.md). Aucun indicateur n'est exposé par l'API, donc aucun n'est affiché ici."
+              />
+            ) : (
             <EmptyState
               icon={<Hourglass className="h-5 w-5" />}
               title="Résultats d'évaluation en attente"
@@ -59,6 +66,7 @@ export default function PerformancePage() {
                 </Link>
               }
             />
+            )}
           </Card>
         }
       >
